@@ -16,3 +16,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+from market_data import get_market_data, calculate_rsi
