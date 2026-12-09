@@ -6,7 +6,13 @@ def main():
     print("PAPER TRADING MODE")
     print("No real orders will be placed.")
 
-    test_rsi_values = [25, 50, 75]
+    prices = get_market_data()
+rsi = calculate_rsi(prices)
+
+print("BTC/USDT Live RSI:", round(rsi, 2))
+
+signal = trading_signal(rsi)
+print("Trading Signal:", signal)
 
     for rsi in test_rsi_values:
         signal = trading_signal(rsi)
