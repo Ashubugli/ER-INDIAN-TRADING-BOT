@@ -1,8 +1,8 @@
-from binance.client import Client
+ binance.client import Client
 
 def get_market_data(client, symbol="BTCUSDT", interval=Client.KLINE_INTERVAL_1MINUTE):
     candles = client.get_klines(symbol=symbol, interval=interval, limit=100)
-    closes = [float(c[4]) for c in candles]
+    closfromes = [float(c[4]) for c in candles]
     if len(closes) < 15:
         raise ValueError("Not enough candle data")
     return closes
