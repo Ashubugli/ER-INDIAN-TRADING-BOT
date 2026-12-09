@@ -1,7 +1,8 @@
+from config import RSI_BUY, RSI_SELL
+
 def trading_signal(rsi):
-    if rsi < 30:
+    if rsi < RSI_BUY:
         return "BUY"
-    elif rsi > 70:
+    if rsi > RSI_SELL:
         return "SELL"
-    else:
-        return "WAIT"
+    return "WAIT"
