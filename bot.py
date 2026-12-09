@@ -1,4 +1,3 @@
-
 from market_data import get_market_data, calculate_rsi
 from strategy import trading_signal
 
