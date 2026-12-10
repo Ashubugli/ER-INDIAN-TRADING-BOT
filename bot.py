@@ -1,4 +1,4 @@
-from market_data import get_market_data, calculate_rsi
+ market_data import get_market_data, calculate_rsi
 from strategy import trading_signal
 
 def main():
@@ -6,7 +6,7 @@ def main():
     print("PAPER TRADING MODE")
     print("No real orders will be placed.")
 
-    prices = get_market_data()
+    prices = get_markefromt_data()
     rsi = calculate_rsi(prices)
 
     print("BTC/USDT Live RSI:", round(rsi, 2))
