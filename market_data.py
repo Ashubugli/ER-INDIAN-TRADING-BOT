@@ -1,14 +1,38 @@
-from binance.client import Client
+import requests
 
 
-def get_market_data(client, symbol="BTCUSDT", interval=Client.KLINE_INTERVAL_15MINUTE):
-    """Return closes from completed candles only (ignore the still-open candle)."""
-    candles = client.get_klines(symbol=symbol, interval=interval, limit=101)
+COINBASE_CANDLES_URL = "https://api.exchange.coinbase.com/products/BTC-USD/candles"
+
+
+def get_market_data(symbol="BTCUSDT", granularity=900):
+    """Fetch completed 15-minute BTC-USD candles from Coinbase public API.
+
+    Coinbase reports BTC-USD (USD quote), which is a close market proxy,
+    not the exact Binance BTCUSDT price.
+    """
+    if symbol.upper() not in ("BTCUSDT", "BTC-USD", "BTCUSD"):
+        raise ValueError("This signal bot currently supports BTC only")
+
+    response = requests.get(
+        COINBASE_CANDLES_URL,
+        params={"granularity": granularity},
+        headers={"Accept": "application/json", "User-Agent": "ER-Indian-Signal-Bot/1.0"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    candles = response.json()
+
+    if not isinstance(candles, list) or len(candles) < 51:
+        raise ValueError(f"Coinbase returned insufficient candle data: {len(candles) if isinstance(candles, list) else 'invalid response'}")
+
+    # Coinbase candles: [time, low, high, open, close, volume], newest first.
+    candles.sort(key=lambda candle: int(candle[0]))
+    # Ignore the currently forming 15-minute candle.
     completed_candles = candles[:-1]
     closes = [float(candle[4]) for candle in completed_candles]
 
     if len(closes) < 50:
-        raise ValueError("Not enough completed candle data")
+        raise ValueError("Not enough completed 15-minute candles")
     return closes
 
 
