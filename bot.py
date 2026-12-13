@@ -77,8 +77,8 @@ def main():
 
     print("=" * 56)
     print("ER INDIAN TRADING BOT — SIGNAL ONLY")
-    print(f"Data source: Kraken public BTC/USDT market data")
-    print("Pair: BTC/USDT (Kraken API symbol: XBTUSDT)")
+    print(f"Data source: Binance BTCUSDT Spot public market data")
+    print("Pair: BTCUSDT (Binance Spot)")
     print("Timeframe: 15 minutes — completed candles only")
     print(f"Reference candle close: {reference_price:.2f} USDT")
     print(f"RSI(14): {rsi:.2f}")
@@ -96,7 +96,7 @@ def main():
     message_lines = [
         "🤖 ER INDIAN TRADING BOT",
         f"Signal: {signal}",
-        "Pair: BTC/USDT (Kraken public market data)",
+        "Pair: BTCUSDT (Binance Spot public market data)",
         "Timeframe: 15 minutes — completed candle",
         f"Reference close: {reference_price:,.2f} USDT",
         f"RSI(14): {rsi:.2f}",
