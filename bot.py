@@ -57,11 +57,18 @@ def main():
     atr = calculate_atr(candles, 14)
 
     last_candle = candles[-1]
+    previous_candle = candles[-2]
     reference_price = last_candle["close"]
     signal = trading_signal(
-        rsi, reference_price, ema20, ema50, ema20_previous
+        rsi,
+        reference_price,
+        ema20,
+        ema50,
+        ema20_previous,
+        last_candle,
+        previous_candle,
     )
-    signal_time = datetime.fromtimestamp(
+    candle_time = datetime.fromtimestamp(
         last_candle["time"], timezone.utc
     ).strftime("%Y-%m-%d %H:%M UTC")
 
@@ -81,7 +88,7 @@ def main():
 
     print("=" * 56)
     print("ER INDIAN TRADING BOT — SIGNAL ONLY")
-    print(f"Data source: Binance BTCUSDT Spot public market data")
+    print("Data source: Binance BTCUSDT Spot public market data")
     print("Pair: BTCUSDT (Binance Spot)")
     print("Timeframe: 15 minutes — completed candles only")
     print(f"Reference candle close: {reference_price:.2f} USDT")
@@ -89,9 +96,15 @@ def main():
     print(f"EMA(20): {ema20:.2f} USDT")
     print(f"EMA(50): {ema50:.2f} USDT")
     print(f"ATR(14): {atr:.2f} USDT")
+    print(
+        "Last candle: "
+        + ("BULLISH" if last_candle["close"] > last_candle["open"]
+           else "BEARISH" if last_candle["close"] < last_candle["open"]
+           else "DOJI")
+    )
     print(f"SIGNAL: {signal}")
     if entry is not None:
-        print(f"Suggested entry (last completed candle close): {entry:.2f} USDT")
+        print(f"Reference entry (last completed candle close): {entry:.2f} USDT")
         print(f"Indicative stop loss: {stop_loss:.2f} USDT")
         print(f"Target 1 (1R): {target1:.2f} USDT")
         print(f"Target 2 (2R): {target2:.2f} USDT")
@@ -108,7 +121,11 @@ def main():
         f"EMA 20: {ema20:,.2f} USDT",
         f"EMA 50: {ema50:,.2f} USDT",
         f"ATR(14): {atr:,.2f} USDT",
-        f"Candle time: {signal_time}",
+        "Last candle: "
+        + ("BULLISH" if last_candle["close"] > last_candle["open"]
+           else "BEARISH" if last_candle["close"] < last_candle["open"]
+           else "DOJI"),
+        f"Candle time: {candle_time}",
     ]
     if entry is not None:
         message_lines.extend([
@@ -119,7 +136,8 @@ def main():
         ])
     message_lines.extend([
         "Signal only — no trade was placed.",
-        "Entry is a reference setup price from the last completed candle, not a guaranteed fill. Check live Binance price before entering.",
+        "BUY/SELL require trend, RSI range and candle confirmation; otherwise WAIT.",
+        "Educational indicator only, not a profit guarantee. Check live price before any decision.",
         "SL and targets are indicative ATR-based levels; recalculate if entry price differs.",
     ])
     send_telegram_notification("\n".join(message_lines))
