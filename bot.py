@@ -65,15 +65,19 @@ def main():
         last_candle["time"], timezone.utc
     ).strftime("%Y-%m-%d %H:%M UTC")
 
-    entry = stop_loss = take_profit = None
+    entry = stop_loss = target1 = target2 = None
     if signal == "BUY":
         entry = reference_price
         stop_loss = entry - (1.5 * atr)
-        take_profit = entry + (2.0 * (entry - stop_loss))
+        risk = entry - stop_loss
+        target1 = entry + risk
+        target2 = entry + (2.0 * risk)
     elif signal == "SELL":
         entry = reference_price
         stop_loss = entry + (1.5 * atr)
-        take_profit = entry - (2.0 * (stop_loss - entry))
+        risk = stop_loss - entry
+        target1 = entry - risk
+        target2 = entry - (2.0 * risk)
 
     print("=" * 56)
     print("ER INDIAN TRADING BOT — SIGNAL ONLY")
@@ -87,9 +91,10 @@ def main():
     print(f"ATR(14): {atr:.2f} USDT")
     print(f"SIGNAL: {signal}")
     if entry is not None:
-        print(f"Reference entry: {entry:.2f} USDT")
+        print(f"Suggested entry (last completed candle close): {entry:.2f} USDT")
         print(f"Indicative stop loss: {stop_loss:.2f} USDT")
-        print(f"Indicative take profit (2R): {take_profit:.2f} USDT")
+        print(f"Target 1 (1R): {target1:.2f} USDT")
+        print(f"Target 2 (2R): {target2:.2f} USDT")
     print("No orders have been placed.")
     print("=" * 56)
 
@@ -107,13 +112,15 @@ def main():
     ]
     if entry is not None:
         message_lines.extend([
-            f"Reference entry: {entry:,.2f} USDT",
-            f"Indicative SL: {stop_loss:,.2f} USDT",
-            f"Indicative TP (2R): {take_profit:,.2f} USDT",
+            f"Entry (last completed candle close): {entry:,.2f} USDT",
+            f"Stop Loss: {stop_loss:,.2f} USDT",
+            f"Target 1 (1R): {target1:,.2f} USDT",
+            f"Target 2 (2R): {target2:,.2f} USDT",
         ])
     message_lines.extend([
         "Signal only — no trade was placed.",
-        "Levels are based on the last completed candle; verify current price and risk before any trade.",
+        "Entry is a reference setup price from the last completed candle, not a guaranteed fill. Check live Binance price before entering.",
+        "SL and targets are indicative ATR-based levels; recalculate if entry price differs.",
     ])
     send_telegram_notification("\n".join(message_lines))
 
