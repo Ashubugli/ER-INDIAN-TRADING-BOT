@@ -4,7 +4,12 @@ from datetime import datetime, timezone
 
 import requests
 
-from market_data import get_market_data, calculate_rsi, calculate_ema
+from market_data import (
+    get_market_data,
+    calculate_rsi,
+    calculate_ema,
+    calculate_atr,
+)
 from strategy import trading_signal
 
 
@@ -34,49 +39,83 @@ def send_telegram_notification(message):
     response.raise_for_status()
     payload = response.json()
     if not payload.get("ok"):
-        raise RuntimeError(f"Telegram API rejected the message: {payload.get('description', 'unknown error')}")
+        raise RuntimeError(
+            f"Telegram API rejected the message: {payload.get('description', 'unknown error')}"
+        )
     log.info("Telegram notification sent successfully.")
 
 
 def main():
     symbol = os.getenv("BOT_SYMBOL", "BTCUSDT").upper()
-    closes = get_market_data(symbol=symbol, granularity=900)
+    candles = get_market_data(symbol=symbol, granularity=900)
+    closes = [candle["close"] for candle in candles]
 
     rsi = calculate_rsi(closes)
     ema20 = calculate_ema(closes, 20)
     ema50 = calculate_ema(closes, 50)
-    last_close = closes[-1]
-    signal = trading_signal(rsi, last_close, ema20, ema50)
-    signal_time = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    ema20_previous = calculate_ema(closes[:-1], 20)
+    atr = calculate_atr(candles, 14)
 
-    print("=" * 52)
-    print("ER INDIAN TRADING BOT — SIGNAL ONLY")
-    print(f"Signal time: {signal_time}")
-    print(f"Requested symbol: {symbol}")
-    print("Market data source: Coinbase public BTC-USD")
-    print("Timeframe: 15 minutes (completed candles only)")
-    print(f"Last completed close: {last_close:.2f} USD")
-    print(f"RSI(14): {rsi:.2f}")
-    print(f"EMA(20): {ema20:.2f} USD")
-    print(f"EMA(50): {ema50:.2f} USD")
-    print(f"SIGNAL: {signal}")
-    print("Note: BTC-USD is a USD proxy, not exact BTCUSDT pricing.")
-    print("No orders have been placed.")
-    print("=" * 52)
-
-    message = (
-        "🤖 ER INDIAN TRADING BOT\n"
-        f"Signal: {signal}\n"
-        f"Pair: BTC/USD (Coinbase public data; USD proxy for BTCUSDT)\n"
-        "Timeframe: 15 minutes\n"
-        f"Price: \${last_close:,.2f}\n"
-        f"RSI(14): {rsi:.2f}\n"
-        f"EMA 20: \${ema20:,.2f}\n"
-        f"EMA 50: \${ema50:,.2f}\n"
-        f"Time: {signal_time}\n"
-        "Signal only — no trade was placed. Verify independently before trading."
+    last_candle = candles[-1]
+    reference_price = last_candle["close"]
+    signal = trading_signal(
+        rsi, reference_price, ema20, ema50, ema20_previous
     )
-    send_telegram_notification(message)
+    signal_time = datetime.fromtimestamp(
+        last_candle["time"], timezone.utc
+    ).strftime("%Y-%m-%d %H:%M UTC")
+
+    entry = stop_loss = take_profit = None
+    if signal == "BUY":
+        entry = reference_price
+        stop_loss = entry - (1.5 * atr)
+        take_profit = entry + (2.0 * (entry - stop_loss))
+    elif signal == "SELL":
+        entry = reference_price
+        stop_loss = entry + (1.5 * atr)
+        take_profit = entry - (2.0 * (stop_loss - entry))
+
+    print("=" * 56)
+    print("ER INDIAN TRADING BOT — SIGNAL ONLY")
+    print(f"Data source: Kraken public BTC/USDT market data")
+    print("Pair: BTC/USDT (Kraken API symbol: XBTUSDT)")
+    print("Timeframe: 15 minutes — completed candles only")
+    print(f"Reference candle close: {reference_price:.2f} USDT")
+    print(f"RSI(14): {rsi:.2f}")
+    print(f"EMA(20): {ema20:.2f} USDT")
+    print(f"EMA(50): {ema50:.2f} USDT")
+    print(f"ATR(14): {atr:.2f} USDT")
+    print(f"SIGNAL: {signal}")
+    if entry is not None:
+        print(f"Reference entry: {entry:.2f} USDT")
+        print(f"Indicative stop loss: {stop_loss:.2f} USDT")
+        print(f"Indicative take profit (2R): {take_profit:.2f} USDT")
+    print("No orders have been placed.")
+    print("=" * 56)
+
+    message_lines = [
+        "🤖 ER INDIAN TRADING BOT",
+        f"Signal: {signal}",
+        "Pair: BTC/USDT (Kraken public market data)",
+        "Timeframe: 15 minutes — completed candle",
+        f"Reference close: {reference_price:,.2f} USDT",
+        f"RSI(14): {rsi:.2f}",
+        f"EMA 20: {ema20:,.2f} USDT",
+        f"EMA 50: {ema50:,.2f} USDT",
+        f"ATR(14): {atr:,.2f} USDT",
+        f"Candle time: {signal_time}",
+    ]
+    if entry is not None:
+        message_lines.extend([
+            f"Reference entry: {entry:,.2f} USDT",
+            f"Indicative SL: {stop_loss:,.2f} USDT",
+            f"Indicative TP (2R): {take_profit:,.2f} USDT",
+        ])
+    message_lines.extend([
+        "Signal only — no trade was placed.",
+        "Levels are based on the last completed candle; verify current price and risk before any trade.",
+    ])
+    send_telegram_notification("\n".join(message_lines))
 
 
 if __name__ == "__main__":
