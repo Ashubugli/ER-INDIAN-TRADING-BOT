@@ -50,7 +50,10 @@ def build_signal_message():
 
     last_candle = candles[-1]
     price = last_candle["close"]
-    signal = trading_signal(rsi, price, ema20, ema50, ema20_previous)
+    previous_candle = candles[-2]
+    signal = trading_signal(
+        rsi, price, ema20, ema50, ema20_previous, last_candle, previous_candle
+    )
     candle_time = datetime.fromtimestamp(
         last_candle["time"], timezone.utc
     ).strftime("%Y-%m-%d %H:%M UTC")
@@ -65,6 +68,7 @@ def build_signal_message():
         f"EMA 20: {ema20:,.2f} USDT",
         f"EMA 50: {ema50:,.2f} USDT",
         f"ATR(14): {atr:,.2f} USDT",
+        "Last candle: " + ("BULLISH" if last_candle["close"] > last_candle["open"] else "BEARISH" if last_candle["close"] < last_candle["open"] else "DOJI"),
         f"Candle time: {candle_time}",
     ]
 
@@ -89,7 +93,8 @@ def build_signal_message():
 
     lines.extend([
         "Signal only — no trade was placed.",
-        "This is an indicator-based educational signal, not a profit guarantee.",
+        "BUY/SELL require trend, RSI range and candle confirmation; otherwise WAIT.",
+        "This is an educational indicator, not a profit guarantee.",
         "Check the live price and reassess before making any trade.",
     ])
     return "\n".join(lines)
