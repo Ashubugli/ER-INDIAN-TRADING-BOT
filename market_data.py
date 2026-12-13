@@ -1,48 +1,35 @@
 import requests
 
 
-KRAKEN_OHLC_URL = "https://api.kraken.com/0/public/OHLC"
-KRAKEN_PAIR = "XBTUSDT"
+BINANCE_KLINES_URL = "https://data-api.binance.vision/api/v3/klines"
 
 
 def get_market_data(symbol="BTCUSDT", granularity=900):
-    """Fetch completed 15-minute BTC/USDT candles from Kraken public market data."""
-    if symbol.upper() not in ("BTCUSDT", "XBTUSDT"):
-        raise ValueError("This signal bot currently supports BTCUSDT only")
+    """Fetch completed 15-minute BTCUSDT spot candles from Binance public market data."""
+    if symbol.upper() != "BTCUSDT":
+        raise ValueError("This signal bot currently supports Binance BTCUSDT only")
     if granularity != 900:
         raise ValueError("This bot is configured for 15-minute candles only")
 
     response = requests.get(
-        KRAKEN_OHLC_URL,
-        params={"pair": KRAKEN_PAIR, "interval": 15},
+        BINANCE_KLINES_URL,
+        params={"symbol": "BTCUSDT", "interval": "15m", "limit": 100},
         headers={"Accept": "application/json", "User-Agent": "ER-Indian-Signal-Bot/1.0"},
         timeout=20,
     )
     response.raise_for_status()
-    payload = response.json()
+    candles = response.json()
 
-    errors = payload.get("error", [])
-    if errors:
-        raise RuntimeError(f"Kraken market-data API error: {', '.join(errors)}")
-
-    result = payload.get("result", {})
-    candle_sets = [
-        value for key, value in result.items()
-        if key != "last" and isinstance(value, list)
-    ]
-    if not candle_sets:
-        raise ValueError("Kraken returned no BTC/USDT candle data")
-
-    # Kraken rows: [time, open, high, low, close, vwap, volume, count].
-    candles = candle_sets[0]
+    if not isinstance(candles, list):
+        raise ValueError(f"Unexpected Binance market-data response: {candles}")
     if len(candles) < 52:
-        raise ValueError(f"Kraken returned insufficient candles: {len(candles)}")
+        raise ValueError(f"Binance returned insufficient BTCUSDT candles: {len(candles)}")
 
-    # Kraken includes the currently forming candle as the final row.
+    # Binance returns the currently forming candle as the final row; exclude it.
     completed = candles[:-1]
     parsed = [
         {
-            "time": int(row[0]),
+            "time": int(row[0]) // 1000,  # Binance timestamps are milliseconds.
             "open": float(row[1]),
             "high": float(row[2]),
             "low": float(row[3]),
