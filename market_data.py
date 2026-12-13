@@ -1,44 +1,61 @@
 import requests
 
 
-COINBASE_CANDLES_URL = "https://api.exchange.coinbase.com/products/BTC-USD/candles"
+KRAKEN_OHLC_URL = "https://api.kraken.com/0/public/OHLC"
+KRAKEN_PAIR = "XBTUSDT"
 
 
 def get_market_data(symbol="BTCUSDT", granularity=900):
-    """Fetch completed 15-minute BTC-USD candles from Coinbase public API.
-
-    Coinbase reports BTC-USD (USD quote), which is a close market proxy,
-    not the exact Binance BTCUSDT price.
-    """
-    if symbol.upper() not in ("BTCUSDT", "BTC-USD", "BTCUSD"):
-        raise ValueError("This signal bot currently supports BTC only")
+    """Fetch completed 15-minute BTC/USDT candles from Kraken public market data."""
+    if symbol.upper() not in ("BTCUSDT", "XBTUSDT"):
+        raise ValueError("This signal bot currently supports BTCUSDT only")
+    if granularity != 900:
+        raise ValueError("This bot is configured for 15-minute candles only")
 
     response = requests.get(
-        COINBASE_CANDLES_URL,
-        params={"granularity": granularity},
+        KRAKEN_OHLC_URL,
+        params={"pair": KRAKEN_PAIR, "interval": 15},
         headers={"Accept": "application/json", "User-Agent": "ER-Indian-Signal-Bot/1.0"},
         timeout=20,
     )
     response.raise_for_status()
-    candles = response.json()
+    payload = response.json()
 
-    if not isinstance(candles, list) or len(candles) < 51:
-        raise ValueError(f"Coinbase returned insufficient candle data: {len(candles) if isinstance(candles, list) else 'invalid response'}")
+    errors = payload.get("error", [])
+    if errors:
+        raise RuntimeError(f"Kraken market-data API error: {', '.join(errors)}")
 
-    # Coinbase candles: [time, low, high, open, close, volume], newest first.
-    candles.sort(key=lambda candle: int(candle[0]))
-    # Ignore the currently forming 15-minute candle.
-    completed_candles = candles[:-1]
-    closes = [float(candle[4]) for candle in completed_candles]
+    result = payload.get("result", {})
+    candle_sets = [
+        value for key, value in result.items()
+        if key != "last" and isinstance(value, list)
+    ]
+    if not candle_sets:
+        raise ValueError("Kraken returned no BTC/USDT candle data")
 
-    if len(closes) < 50:
-        raise ValueError("Not enough completed 15-minute candles")
-    return closes
+    # Kraken rows: [time, open, high, low, close, vwap, volume, count].
+    candles = candle_sets[0]
+    if len(candles) < 52:
+        raise ValueError(f"Kraken returned insufficient candles: {len(candles)}")
+
+    # Kraken includes the currently forming candle as the final row.
+    completed = candles[:-1]
+    parsed = [
+        {
+            "time": int(row[0]),
+            "open": float(row[1]),
+            "high": float(row[2]),
+            "low": float(row[3]),
+            "close": float(row[4]),
+        }
+        for row in completed
+    ]
+    return parsed
 
 
 def calculate_rsi(prices, period=14):
     if len(prices) <= period:
-        raise ValueError("Not enough price data")
+        raise ValueError("Not enough price data for RSI")
 
     gains, losses = [], []
     for i in range(1, len(prices)):
@@ -68,3 +85,21 @@ def calculate_ema(prices, period):
     for price in prices[period:]:
         ema = (price - ema) * multiplier + ema
     return ema
+
+
+def calculate_atr(candles, period=14):
+    if len(candles) <= period:
+        raise ValueError("Not enough candle data for ATR")
+
+    true_ranges = []
+    for index in range(1, len(candles)):
+        current = candles[index]
+        previous_close = candles[index - 1]["close"]
+        true_range = max(
+            current["high"] - current["low"],
+            abs(current["high"] - previous_close),
+            abs(current["low"] - previous_close),
+        )
+        true_ranges.append(true_range)
+
+    return sum(true_ranges[-period:]) / period
