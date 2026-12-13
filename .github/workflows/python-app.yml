@@ -1,5 +1,4 @@
-
-name: Crypto Trading Bot
+name: ER Indian BTC Signal Bot
 
 on:
   workflow_dispatch:
@@ -12,7 +11,7 @@ permissions:
 jobs:
   trading-bot:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 3
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -25,12 +24,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run bot
+      - name: Generate BTC signal
         env:
-          BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
-          BINANCE_SECRET_KEY: ${{ secrets.BINANCE_SECRET_KEY }}
           BOT_SYMBOL: BTCUSDT
-          RSI_BUY: "30"
-          RSI_SELL: "70"
-          DRY_RUN: "true"
-        run: python bot.py
+        run: python -u bot.py
