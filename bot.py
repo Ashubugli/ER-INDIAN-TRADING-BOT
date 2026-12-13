@@ -1,26 +1,53 @@
- market_data import get_market_data, calculate_rsi
+import logging
+import os
+
+from binance.client import Client
+
+from market_data import get_market_data, calculate_rsi, calculate_ema
 from strategy import trading_signal
 
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+)
+log = logging.getLogger("er-indian-signal-bot")
+
+
 def main():
-    print("ER INDIAN TRADING BOT")
-    print("PAPER TRADING MODE")
-    print("No real orders will be placed.")
+    symbol = os.getenv("BOT_SYMBOL", "BTCUSDT").upper()
 
-    prices = get_markefromt_data()
-    rsi = calculate_rsi(prices)
+    # Public market data only. No API key, account access, or order permissions.
+    client = Client()
+    closes = get_market_data(
+        client,
+        symbol=symbol,
+        interval=Client.KLINE_INTERVAL_15MINUTE,
+    )
 
-    print("BTC/USDT Live RSI:", round(rsi, 2))
+    rsi = calculate_rsi(closes)
+    ema20 = calculate_ema(closes, 20)
+    ema50 = calculate_ema(closes, 50)
+    last_close = closes[-1]
 
-    signal = trading_signal(rsi)
-    print("Trading Signal:", signal)
+    signal = trading_signal(rsi, last_close, ema20, ema50)
 
-    test_rsi_values = [25, 35, 50, 65, 75]
+    print("=" * 48)
+    print("ER INDIAN TRADING BOT — SIGNAL ONLY")
+    print(f"Symbol: {symbol}")
+    print("Timeframe: 15 minutes (completed candles)")
+    print(f"Last completed close: {last_close:.2f} USDT")
+    print(f"RSI(14): {rsi:.2f}")
+    print(f"EMA(20): {ema20:.2f}")
+    print(f"EMA(50): {ema50:.2f}")
+    print(f"SIGNAL: {signal}")
+    print("No orders have been placed.")
+    print("=" * 48)
 
-    for test_rsi in test_rsi_values:
-        signal = trading_signal(test_rsi)
-        print(f"RSI: {test_rsi} | Signal: {signal} | Simulation only")
-
-    print("Paper trading test completed.")
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        log.exception("Signal run failed: %s", exc)
+        raise
