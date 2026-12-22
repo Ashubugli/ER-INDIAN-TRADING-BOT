@@ -1,14 +1,26 @@
 """Binance USD-M USDT futures public market data; no orders."""
 import math
+import time
 import requests
 
 BASE_URL = "https://fapi.binance.com"
 HEADERS = {"Accept": "application/json", "User-Agent": "ER-Indian-Futures-Signal-Bot/1.0"}
 
 def _get(path, params):
-    response = requests.get(BASE_URL + path, params=params, headers=HEADERS, timeout=20)
-    response.raise_for_status()
-    return response.json()
+    # Retry transient network/server failures only; never bypass access restrictions.
+    for attempt in range(3):
+        try:
+            response = requests.get(BASE_URL + path, params=params, headers=HEADERS, timeout=15)
+            response.raise_for_status()
+            return response.json()
+        except requests.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else None
+            if status not in (429, 500, 502, 503, 504) or attempt == 2:
+                raise
+        except (requests.Timeout, requests.ConnectionError):
+            if attempt == 2:
+                raise
+        time.sleep(2 ** attempt)
 
 def get_futures_candles(symbol="BTCUSDT", interval="15m", limit=250):
     symbol = symbol.upper()
