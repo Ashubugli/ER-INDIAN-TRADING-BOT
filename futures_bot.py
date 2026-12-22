@@ -26,7 +26,22 @@ def notify_telegram(message):
 def main():
     symbol = os.getenv("FUTURES_SYMBOL", "BTCUSDT").upper()
     interval = os.getenv("FUTURES_INTERVAL", "15m")
-    candles = get_futures_candles(symbol, interval, 250)
+    try:
+        candles = get_futures_candles(symbol, interval, 250)
+    except (requests.RequestException, ValueError) as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status == 451:
+            reason = "Binance Futures data access denied (HTTP 451). Check Binance availability and permissions for this environment."
+        elif status == 429:
+            reason = "Binance Futures rate limit (HTTP 429). Try again later."
+        else:
+            reason = "Binance Futures candle data unavailable or invalid."
+        message = ("🤖 ER INDIAN FUTURES SIGNAL BOT\n"
+                   f"Signal: NO TRADE — DATA UNAVAILABLE\nPair: {symbol}\n"
+                   f"Reason: {reason}\nNo signal or order was generated.")
+        print(message, flush=True)
+        notify_telegram(message)
+        raise SystemExit(1)
     closes = [c["close"] for c in candles]
     rsi = calculate_rsi(closes)
     ema20, ema50, ema200 = (calculate_ema(closes, p) for p in (20, 50, 200))
