@@ -32,6 +32,8 @@ def main():
         status = getattr(getattr(exc, "response", None), "status_code", None)
         if status == 451:
             reason = "Binance Futures data access denied (HTTP 451). Check Binance availability and permissions for this environment."
+        elif isinstance(exc, ValueError) and str(exc).startswith("Binance Futures HTTP 451:"):
+            reason = str(exc)[:550]
         elif status == 429:
             reason = "Binance Futures rate limit (HTTP 429). Try again later."
         else:
