@@ -1,4 +1,4 @@
-"""ER INDIAN FUTURES SIGNAL BOT — Binance USDⓈ-M public data only."""
+"""ER INDIAN FUTURES SIGNAL BOT — Bybit USDT linear public data only."""
 import logging
 import os
 from datetime import datetime, timezone
@@ -28,16 +28,16 @@ def main():
     interval = os.getenv("FUTURES_INTERVAL", "15m")
     try:
         candles = get_futures_candles(symbol, interval, 250)
-    except (requests.RequestException, ValueError) as exc:
+    except (requests.RequestException, ValueError, KeyError, TypeError, IndexError) as exc:
         status = getattr(getattr(exc, "response", None), "status_code", None)
         if status == 451:
-            reason = "Binance Futures data access denied (HTTP 451). Check Binance availability and permissions for this environment."
-        elif isinstance(exc, ValueError) and str(exc).startswith("Binance Futures HTTP 451:"):
+            reason = "Bybit Futures data access denied (HTTP 451). Check Binance availability and permissions for this environment."
+        elif isinstance(exc, ValueError) and str(exc).startswith("Bybit Futures HTTP 451:"):
             reason = str(exc)[:550]
         elif status == 429:
-            reason = "Binance Futures rate limit (HTTP 429). Try again later."
+            reason = "Bybit Futures rate limit (HTTP 429). Try again later."
         else:
-            reason = "Binance Futures candle data unavailable or invalid."
+            reason = "Bybit Futures candle data unavailable or invalid."
         message = ("🤖 ER INDIAN FUTURES SIGNAL BOT\n"
                    f"Signal: NO TRADE — DATA UNAVAILABLE\nPair: {symbol}\n"
                    f"Reason: {reason}\nNo signal or order was generated.")
@@ -62,7 +62,7 @@ def main():
         t1, t2 = entry - (sl - entry), entry - 2 * (sl - entry)
     try:
         mark, funding = get_futures_mark_and_funding(symbol)
-    except requests.RequestException as exc:
+    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         log.warning("Mark/funding unavailable: %s", exc)
         mark, funding = None, None
     candle_time = datetime.fromtimestamp(last["time"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -70,7 +70,7 @@ def main():
     lines = [
         "🤖 ER INDIAN FUTURES SIGNAL BOT",
         f"Signal: {signal}",
-        f"Pair: {symbol} (Binance USDⓈ-M Futures public market data)",
+        f"Pair: {symbol} (Bybit USDT linear Futures public market data)",
         f"Timeframe: {interval} — completed candle",
         f"Reference close: {price:,.2f} USDT",
         f"Mark Price: {mark:,.2f} USDT" if mark is not None else "Mark Price: unavailable",
