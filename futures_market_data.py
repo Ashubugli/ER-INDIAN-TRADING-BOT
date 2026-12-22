@@ -14,6 +14,10 @@ def get_futures_candles(symbol="BTCUSDT", interval="15m", limit=250):
         headers=HEADERS,
         timeout=20,
     )
+    if response.status_code == 451:
+        # Preserve the exchange's public explanation for troubleshooting.
+        detail = response.text[:500].replace("\\n", " ")
+        raise ValueError(f"Binance Futures HTTP 451: {detail}")
     response.raise_for_status()
     rows = response.json()
     if not isinstance(rows, list) or len(rows) < 205:
