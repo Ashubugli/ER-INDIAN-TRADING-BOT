@@ -1,4 +1,4 @@
-"""ER INDIAN FUTURES SIGNAL BOT — Binance USDⓈ-M public data only."""
+"""ER INDIAN FUTURES SIGNAL BOT — CoinDCX USDT public data only."""
 import logging
 import os
 from datetime import datetime, timezone
@@ -31,13 +31,13 @@ def main():
     except (requests.RequestException, ValueError, KeyError, TypeError, IndexError) as exc:
         status = getattr(getattr(exc, "response", None), "status_code", None)
         if status == 451:
-            reason = "Binance Futures data access denied (HTTP 451). Check Binance availability and permissions for this environment."
-        elif isinstance(exc, ValueError) and str(exc).startswith("Binance Futures HTTP 451:"):
+            reason = "CoinDCX Futures data access denied (HTTP 451). Check Binance availability and permissions for this environment."
+        elif isinstance(exc, ValueError) and str(exc).startswith("CoinDCX Futures HTTP 451:"):
             reason = str(exc)[:550]
         elif status == 429:
-            reason = "Binance Futures rate limit (HTTP 429). Try again later."
+            reason = "CoinDCX Futures rate limit (HTTP 429). Try again later."
         else:
-            reason = f"Binance Futures candle data unavailable or invalid ({type(exc).__name__}, HTTP {status or 'unknown'}). Check GitHub Actions logs."
+            reason = f"CoinDCX Futures candle data unavailable or invalid ({type(exc).__name__}, HTTP {status or 'unknown'}). Check GitHub Actions logs."
         log.error("Futures candle fetch failed: %s", exc)
         message = ("🤖 ER INDIAN FUTURES SIGNAL BOT\n"
                    f"Signal: NO TRADE — DATA UNAVAILABLE\nPair: {symbol}\n"
@@ -71,7 +71,7 @@ def main():
     lines = [
         "🤖 ER INDIAN FUTURES SIGNAL BOT",
         f"Signal: {signal}",
-        f"Pair: {symbol} (Binance USDⓈ-M Futures public market data)",
+        f"Pair: {symbol} (CoinDCX USDT Futures public market data)",
         f"Timeframe: {interval} — completed candle",
         f"Reference close: {price:,.2f} USDT",
         f"Mark Price: {mark:,.2f} USDT" if mark is not None else "Mark Price: unavailable",
