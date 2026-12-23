@@ -1,4 +1,4 @@
-"""Telegram notifications for Binance Spot signals only."""
+"""Telegram notifications for Binance Spot signals only; never log credentials."""
 import logging
 import os
 import requests
@@ -10,7 +10,7 @@ def send_signal(item):
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
-        logging.error("Telegram disabled: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is missing")
+        logging.error("Telegram disabled: required environment variables are missing")
         return False
     message = (
         "🤖 ER INDIAN — TRIPLE AI SPOT SIGNALS\n"
@@ -26,14 +26,22 @@ def send_signal(item):
         "Mode: SIGNAL ONLY — NO ORDERS\n"
         "SELL means exit/avoid spot holdings; no short selling. Research signal, not guaranteed profit."
     )
-    response = requests.post(
-        f"https://api.telegram.org/bot{token}/sendMessage",
-        json={"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
-        timeout=15,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    if not payload.get("ok"):
-        raise RuntimeError("Telegram API rejected the notification")
-    logging.info("Telegram Binance Spot signal delivered")
-    return True
+    try:
+        response = requests.post(
+            "https://api.telegram.org/bot" + token + "/sendMessage",
+            json={"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
+            timeout=15,
+        )
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {}
+        if response.status_code != 200 or not payload.get("ok"):
+            logging.error("Telegram delivery rejected (HTTP %s): %s",
+                          response.status_code, payload.get("description", "no Telegram error details"))
+            return False
+        logging.info("Telegram Binance Spot signal delivered")
+        return True
+    except requests.RequestException as exc:
+        logging.error("Telegram network request failed (%s)", type(exc).__name__)
+        return False
