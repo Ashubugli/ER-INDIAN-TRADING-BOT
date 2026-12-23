@@ -1,6 +1,4 @@
-"""Triple-engine ensemble for Binance Spot and USDⓈ-M Futures.
-Signal-only: no account access, leverage changes, or order placement.
-"""
+"""Three-engine Binance Spot signal ensemble; no trading or Futures code."""
 import math, os, subprocess
 from statistics import mean, pstdev
 
@@ -47,31 +45,28 @@ def quantitative_engine(c):
 def hybrid_engine(tv,qv,metrics):
     return tv if tv==qv and tv!=0 and 40<metrics["rsi"]<65 else 0
 
-def analyze(c, market="spot"):
+def analyze(c):
     if len(c)<60: raise ValueError("Need at least 60 completed 15m candles")
-    mode = market.lower()
-    if mode not in ("spot","futures"): raise ValueError("Unsupported market")
     tv, tm = technical_engine(c); qv, qm = quantitative_engine(c)
     hv = hybrid_engine(tv,qv,tm)
     score = tv+qv+hv
-    direction = "BUY" if score>=2 else "SELL" if score<=-2 else "WAIT"
-    signal = direction if mode=="spot" else ("LONG" if direction=="BUY" else "SHORT" if direction=="SELL" else "WAIT")
+    signal = "BUY" if score>=2 else "SELL" if score<=-2 else "WAIT"
     tr = []
     for i in range(1,len(c)):
         x,p = c[i],c[i-1]["close"]
         tr.append(max(x["high"]-x["low"],abs(x["high"]-p),abs(x["low"]-p)))
     atr = mean(tr[-14:]); entry = c[-1]["close"]
-    sl = entry-1.5*atr if direction=="BUY" else entry+1.5*atr if direction=="SELL" else None
+    sl = entry-1.5*atr if signal=="BUY" else entry+1.5*atr if signal=="SELL" else None
     risk = abs(entry-sl) if sl is not None else None
     return {
-        "signal":signal,"pair":"BTCUSDT",
-        "market":"Binance Spot" if mode=="spot" else "Binance USDⓈ-M Futures",
-        "execution":"SIGNAL_ONLY_PAPER_MODE","timeframe":"15m completed candles",
-        "reference_close":entry,"candle_time":c[-1]["time"],"technical_vote":tv,"quant_vote":qv,"hybrid_vote":hv,
-        "ensemble_score":score,"rsi":tm["rsi"],"ema20":tm["ema20"],"ema50":tm["ema50"],
+        "signal":signal,"pair":"BTCUSDT","market":"Binance Spot",
+        "execution":"SIGNAL_ONLY_NO_ORDERS","timeframe":"15m completed candles",
+        "reference_close":entry,"candle_time":c[-1]["time"],
+        "technical_vote":tv,"quant_vote":qv,"hybrid_vote":hv,"ensemble_score":score,
+        "rsi":tm["rsi"],"ema20":tm["ema20"],"ema50":tm["ema50"],
         "quant_zscore":qm["zscore"],"annualized_volatility":qm["annualized_volatility"],
         "atr14":atr,"stop_loss":sl,
-        "target_1":entry+risk if direction=="BUY" else entry-risk if direction=="SELL" else None,
-        "target_2":entry+2*risk if direction=="BUY" else entry-2*risk if direction=="SELL" else None,
-        "warning":"Futures signals are not leverage or liquidation-safe trade instructions; use testnet/paper validation only." if mode=="futures" else "Spot signal only; SELL means exit/avoid, not short."
+        "target_1":entry+risk if signal=="BUY" else entry-risk if signal=="SELL" else None,
+        "target_2":entry+2*risk if signal=="BUY" else entry-2*risk if signal=="SELL" else None,
+        "warning":"Spot signal only; SELL means exit/avoid, not short. Research output, not a profit guarantee."
     }
