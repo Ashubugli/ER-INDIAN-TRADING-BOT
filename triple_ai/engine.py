@@ -1,5 +1,5 @@
 """Triple-engine Binance Spot signal ensemble. Signal-only; never places orders."""
-import math
+import math, os, subprocess
 from statistics import mean, pstdev
 def ema(values, period):
     if len(values)<period: raise ValueError("insufficient candles for EMA")
@@ -25,6 +25,14 @@ def quantitative_engine(c):
     if len(rr)<20:return 0,{"zscore":0.0,"annualized_volatility":0.0}
     mu=mean(rr); sd=pstdev(rr) or 1e-12; z=(mean(rr[-5:])-mu)/(sd/math.sqrt(5)); vol=sd*math.sqrt(96*365)
     vote=1 if z>0.8 and vol<2.5 else -1 if z< -0.8 and vol<2.5 else 0
+    kernel=os.path.join(os.path.dirname(__file__),"quant_core")
+    if os.path.isfile(kernel):
+        try:
+            raw=subprocess.run([kernel],input=" ".join(map(str,rr)),text=True,capture_output=True,check=True,timeout=2).stdout.split()
+            cpp_vote=int(raw[0]); z=float(raw[1])
+            vote=cpp_vote if vol<2.5 else 0
+        except (OSError,ValueError,subprocess.SubprocessError):
+            pass
     return vote,{"zscore":z,"annualized_volatility":vol}
 def hybrid_engine(tv,qv,m):
     return tv if tv==qv and tv!=0 and 40<m["rsi"]<65 else 0
