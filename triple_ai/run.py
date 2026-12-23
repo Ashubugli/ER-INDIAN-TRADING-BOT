@@ -1,14 +1,98 @@
-"""Binance Spot-only Triple-AI signal runner. Never places orders."""
-import json, logging, os, time
+"""Binance Spot-only Triple-AI runner plus read-only live dashboard."""
+import json, logging, os, threading, time
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from market import completed_candles
 from engine import analyze
 from notifier import send_signal
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 POLL_SECONDS = max(60, int(os.getenv("POLL_SECONDS", "60")))
+LATEST_SIGNAL = None
+SIGNAL_LOCK = threading.Lock()
+
+DASHBOARD = r"""<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18"><title>ER INDIAN | Triple AI Spot Signals</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080d18;color:#edf3ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:920px;margin:auto;padding:22px 16px 40px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-size:14px;letter-spacing:2px;color:#9db4d8}.live{font-size:12px;color:#75e0a1;border:1px solid #285b48;padding:7px 11px;border-radius:30px}
+h1{font-size:clamp(24px,5vw,38px);margin:18px 0 5px}.sub{color:#9aa9c2;font-size:14px}
+.card{margin-top:22px;padding:22px;border:1px solid #26344b;border-radius:20px;background:linear-gradient(145deg,#111d31,#0d1524)}
+.label{font-size:12px;color:#9aa9c2;letter-spacing:1.5px}.signal{font-size:clamp(42px,10vw,68px);font-weight:850;line-height:1.2;margin:10px 0}
+.wait{color:#f4c66b}.buy{color:#5ee0a0}.sell{color:#ff7f87}.price{font-size:25px;font-weight:700}.muted{color:#9aa9c2;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.metric{padding:15px;background:#111b2c;border:1px solid #223149;border-radius:14px}.metric b{display:block;font-size:18px;margin-top:7px;overflow-wrap:anywhere}
+.notice{margin-top:16px;padding:14px;border-radius:12px;background:#172337;color:#bdcbe0;font-size:13px;line-height:1.6}
+footer{margin-top:18px;color:#71829d;font-size:12px;line-height:1.7}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.card{padding:28px}}
+</style></head><body><main>
+<div class="top"><div class="brand">ER INDIAN · TRIPLE AI</div><div class="live">● LIVE DASHBOARD</div></div>
+<h1>Binance Spot Signal Board</h1><div class="sub">BTCUSDT · 15 मिनट · Technical AI + Quant AI + Hybrid AI</div>
+<section class="card"><div class="label">LATEST SIGNAL</div><div id="signal" class="signal wait">लोड हो रहा है…</div>
+<div class="muted">Reference price</div><div id="price" class="price">—</div><div id="updated" class="muted" style="margin-top:8px">डेटा प्राप्त हो रहा है</div>
+<div class="grid">
+<div class="metric"><span class="label">STOP LOSS</span><b id="sl">—</b></div>
+<div class="metric"><span class="label">TARGET 1</span><b id="t1">—</b></div>
+<div class="metric"><span class="label">TARGET 2</span><b id="t2">—</b></div>
+<div class="metric"><span class="label">ENSEMBLE SCORE</span><b id="score">—</b></div>
+<div class="metric"><span class="label">RSI (14)</span><b id="rsi">—</b></div>
+<div class="metric"><span class="label">EMA 20</span><b id="ema20">—</b></div>
+<div class="metric"><span class="label">EMA 50</span><b id="ema50">—</b></div>
+<div class="metric"><span class="label">AI VOTES T / Q / H</span><b id="votes">—</b></div>
+</div><div class="notice">सिर्फ Binance Spot रिसर्च सिग्नल। कोई ऑटो ऑर्डर नहीं। SELL का मतलब Spot होल्डिंग से निकलना/बचना है, Short Selling नहीं। WAIT का मतलब अभी ट्रेड नहीं। मुनाफे की गारंटी नहीं।</div></section>
+<footer>यह पेज हर 10 सेकंड में नवीनतम उपलब्ध विश्लेषण चेक करता है। विश्लेषण 15-मिनट की पूरी हुई कैंडल पर अपडेट होता है।<br>Last refresh: <span id="refresh">—</span></footer>
+</main><script>
+const el=id=>document.getElementById(id);
+const money=v=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2})+' USDT';
+const num=v=>v==null?'—':Number(v).toFixed(2);
+async function load(){try{const r=await fetch('/api/signal',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();
+if(!d.signal){el('signal').textContent='डेटा का इंतजार';el('updated').textContent='पहला Binance विश्लेषण आते ही सिग्नल दिखेगा';return}
+el('signal').textContent=d.signal;el('signal').className='signal '+d.signal.toLowerCase();
+el('price').textContent=money(d.reference_close);el('sl').textContent=money(d.stop_loss);el('t1').textContent=money(d.target_1);el('t2').textContent=money(d.target_2);
+el('score').textContent=d.ensemble_score;el('rsi').textContent=num(d.rsi);el('ema20').textContent=money(d.ema20);el('ema50').textContent=money(d.ema50);
+el('votes').textContent=[d.technical_vote,d.quant_vote,d.hybrid_vote].join(' / ');
+el('updated').textContent='Signal time (UTC): '+(d.checked_at||'—');el('refresh').textContent=new Date().toLocaleTimeString();
+}catch(e){el('signal').textContent='कनेक्शन की प्रतीक्षा';el('updated').textContent='Dashboard server से डेटा नहीं मिला';}}
+load();setInterval(load,10000);
+</script></body></html>"""
+
+class DashboardHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/health":
+            body = b"ok"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+        elif self.path == "/api/signal":
+            with SIGNAL_LOCK:
+                body = json.dumps(LATEST_SIGNAL or {"signal": None}, separators=(",", ":")).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+        elif self.path == "/" or self.path.startswith("/?"):
+            body = DASHBOARD.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+        else:
+            body = b"Not found"
+            self.send_response(404)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, fmt, *args):
+        logging.info("Dashboard HTTP " + fmt, *args)
+
+def start_dashboard():
+    port = int(os.getenv("PORT", "8080"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), DashboardHandler)
+    threading.Thread(target=server.serve_forever, daemon=True, name="dashboard-http").start()
+    logging.info("Live signal dashboard listening on port %s", port)
 
 if __name__ == "__main__":
+    start_dashboard()
     logging.info("ER INDIAN Triple AI started | Binance Spot only | signal-only")
     last_notified_candle = None
     while True:
@@ -16,6 +100,8 @@ if __name__ == "__main__":
             candles = completed_candles()
             result = analyze(candles)
             result["checked_at"] = datetime.now(timezone.utc).isoformat()
+            with SIGNAL_LOCK:
+                LATEST_SIGNAL = result
             logging.info("TRIPLE_AI_SPOT_SIGNAL %s", json.dumps(result, sort_keys=True))
             if result["candle_time"] != last_notified_candle:
                 if send_signal(result):
