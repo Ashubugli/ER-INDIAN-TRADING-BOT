@@ -67,7 +67,7 @@ def analyze(c, market="spot"):
         "signal":signal,"pair":"BTCUSDT",
         "market":"Binance Spot" if mode=="spot" else "Binance USDⓈ-M Futures",
         "execution":"SIGNAL_ONLY_PAPER_MODE","timeframe":"15m completed candles",
-        "reference_close":entry,"technical_vote":tv,"quant_vote":qv,"hybrid_vote":hv,
+        "reference_close":entry,"candle_time":c[-1]["time"],"technical_vote":tv,"quant_vote":qv,"hybrid_vote":hv,
         "ensemble_score":score,"rsi":tm["rsi"],"ema20":tm["ema20"],"ema50":tm["ema50"],
         "quant_zscore":qm["zscore"],"annualized_volatility":qm["annualized_volatility"],
         "atr14":atr,"stop_loss":sl,
