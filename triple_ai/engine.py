@@ -72,7 +72,7 @@ def analyze(c):
     )
 
     vote = 1 if bullish else -1 if bearish else 0
-    signal = "BUY" if vote == 1 else "SELL" if vote == -1 else "WAIT"
+    signal = "LONG" if vote == 1 else "SHORT" if vote == -1 else "WAIT"
     entry = last["close"]
     stop = entry - 1.5 * atr14 if vote == 1 else entry + 1.5 * atr14 if vote == -1 else None
     risk = abs(entry - stop) if stop is not None else None
@@ -80,7 +80,7 @@ def analyze(c):
     return {
         "signal": signal,
         "pair": "BTCUSDT",
-        "market": "Binance Spot",
+        "market": "Binance USDⓈ-M Futures",
         "execution": "SIGNAL_ONLY_NO_ORDERS",
         "timeframe": "15m completed candles",
         "reference_close": entry,
@@ -98,5 +98,5 @@ def analyze(c):
         "stop_loss": stop,
         "target_1": entry + risk if vote == 1 else entry - risk if vote == -1 else None,
         "target_2": entry + 2 * risk if vote == 1 else entry - 2 * risk if vote == -1 else None,
-        "warning": "Single technical trend-breakout engine. Spot SELL means exit/avoid holdings, never short. Signal only; no orders or profit guarantee."
+        "warning": "Single technical trend-breakout engine for Binance USDⓈ-M Futures. LONG/SHORT are signals only; no orders are placed. Verify leverage, funding and liquidation risk independently."
     }
