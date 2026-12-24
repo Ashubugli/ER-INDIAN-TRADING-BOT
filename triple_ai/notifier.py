@@ -17,7 +17,7 @@ def send_signal(item):
         "🤖 ER INDIAN — BINANCE FUTURES SIGNALS\n"
         "Market: BINANCE USDⓈ-M FUTURES | Pair: BTCUSDT PERPETUAL\n"
         f"Timeframe: {timeframe} completed candle | UTC: {item['checked_at']}\n"
-        f"Signal: {item['signal']}\n"
+        f"🔴 𝗦𝗜𝗚𝗡𝗔𝗟: {item['signal']} 🔴\n"
         f"Reference: {_price(item['reference_close'])}\n"
         f"Stop loss: {_price(item['stop_loss'])}\n"
         f"Target 1: {_price(item['target_1'])} | Target 2: {_price(item['target_2'])}\n"
