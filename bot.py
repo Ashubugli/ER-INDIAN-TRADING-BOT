@@ -113,7 +113,7 @@ def main():
 
     message_lines = [
         "🤖 ER INDIAN TRADING BOT",
-        f"Signal: {signal}",
+        f"🔴 𝗦𝗜𝗚𝗡𝗔𝗟: {signal} 🔴",
         "Pair: BTCUSDT (Binance Spot public market data)",
         "Timeframe: 15 minutes — completed candle",
         f"Reference close: {reference_price:,.2f} USDT",
