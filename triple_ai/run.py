@@ -1,4 +1,4 @@
-"""Binance Spot-only Triple-AI runner plus read-only live dashboard."""
+"""Binance Futures-only Triple-AI runner plus read-only live dashboard."""
 import json, logging, os, threading, time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +16,7 @@ SIGNAL_LOCK = threading.Lock()
 
 DASHBOARD = r"""<!doctype html>
 <html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080d18"><title>ER INDIAN | Triple AI Spot Signals</title>
+<meta name="theme-color" content="#080d18"><title>ER INDIAN | Triple AI Futures Signals</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#080d18;color:#edf3ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:920px;margin:auto;padding:22px 16px 40px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -32,7 +32,7 @@ footer{margin-top:18px;color:#71829d;font-size:12px;line-height:1.7}
 @media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.card{padding:28px}}
 </style></head><body><main>
 <div class="top"><div class="brand">ER INDIAN · TRIPLE AI</div><div id="live" class="live">● CONNECTING</div></div>
-<h1>Binance Spot Signal Board</h1><div class="sub">BTCUSDT · 15 मिनट · Technical AI + Quant AI + Hybrid AI</div>
+<h1>Binance Futures Signal Board</h1><div class="sub">BTCUSDT Perpetual · 15 मिनट · Technical Trend + Breakout</div>
 <section class="card"><div class="label">LATEST SIGNAL</div><div id="signal" class="signal wait">लोड हो रहा है…</div>
 <div class="muted">Reference price</div><div id="price" class="price">—</div><div id="updated" class="muted" style="margin-top:8px">डेटा प्राप्त हो रहा है</div>
 <div class="grid">
@@ -43,20 +43,20 @@ footer{margin-top:18px;color:#71829d;font-size:12px;line-height:1.7}
 <div class="metric"><span class="label">RSI (14)</span><b id="rsi">—</b></div>
 <div class="metric"><span class="label">EMA 20</span><b id="ema20">—</b></div>
 <div class="metric"><span class="label">EMA 50</span><b id="ema50">—</b></div>
-<div class="metric"><span class="label">AI VOTES T / Q / H</span><b id="votes">—</b></div>
-</div><div class="notice">सिर्फ Binance Spot रिसर्च सिग्नल। कोई ऑटो ऑर्डर नहीं। SELL का मतलब Spot होल्डिंग से निकलना/बचना है, Short Selling नहीं। WAIT का मतलब अभी ट्रेड नहीं। मुनाफे की गारंटी नहीं।</div></section>
+<div class="metric"><span class="label">ENGINE</span><b id="votes">—</b></div>
+</div><div class="notice">सिर्फ Binance Futures रिसर्च सिग्नल। कोई ऑटो ऑर्डर नहीं। SELL का मतलब Futures होल्डिंग से निकलना/बचना है, Short Selling नहीं। WAIT का मतलब अभी ट्रेड नहीं। मुनाफे की गारंटी नहीं।</div></section>
 <section class="card"><div class="label">RECENT SIGNAL HISTORY</div><div id="history" class="muted" style="margin-top:12px">अभी कोई इतिहास उपलब्ध नहीं</div></section>
 <footer>यह पेज हर 10 सेकंड में नवीनतम उपलब्ध विश्लेषण चेक करता है। विश्लेषण 15-मिनट की पूरी हुई कैंडल पर अपडेट होता है।<br>Last refresh: <span id="refresh">—</span></footer>
 </main><script>
 const el=id=>document.getElementById(id);
 const money=v=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2})+' USDT';
 const num=v=>v==null?'—':Number(v).toFixed(2);
-async function load(){try{const [r,sr,hr]=await Promise.all([fetch('/api/signal',{cache:'no-store'}),fetch('/api/status',{cache:'no-store'}),fetch('/api/history',{cache:'no-store'})]);if(!r.ok||!sr.ok)throw Error('HTTP '+r.status+'/'+sr.status);const d=await r.json(),st=await sr.json(),hist=await hr.json();const live=el('live');if(live){live.className='live '+(st.stale?'stale':'');live.textContent=st.stale?'● DATA STALE':'● LIVE · BINANCE SPOT';}
+async function load(){try{const [r,sr,hr]=await Promise.all([fetch('/api/signal',{cache:'no-store'}),fetch('/api/status',{cache:'no-store'}),fetch('/api/history',{cache:'no-store'})]);if(!r.ok||!sr.ok)throw Error('HTTP '+r.status+'/'+sr.status);const d=await r.json(),st=await sr.json(),hist=await hr.json();const live=el('live');if(live){live.className='live '+(st.stale?'stale':'');live.textContent=st.stale?'● DATA STALE':'● LIVE · BINANCE FUTURES';}
 if(!d.signal){el('signal').textContent='डेटा का इंतजार';el('updated').textContent='पहला Binance विश्लेषण आते ही सिग्नल दिखेगा';return}
 el('signal').textContent=d.signal;el('signal').className='signal '+d.signal.toLowerCase();
 el('price').textContent=money(d.reference_close);el('sl').textContent=money(d.stop_loss);el('t1').textContent=money(d.target_1);el('t2').textContent=money(d.target_2);
 el('score').textContent=d.ensemble_score;el('rsi').textContent=num(d.rsi);el('ema20').textContent=money(d.ema20);el('ema50').textContent=money(d.ema50);
-el('votes').textContent=[d.technical_vote,d.quant_vote,d.hybrid_vote].join(' / ');
+el('votes').textContent=[d.technical_vote].join(' / ');
 el('updated').textContent='Signal time (UTC): '+(d.checked_at||'—');el('refresh').textContent=new Date().toLocaleTimeString();const box=el('history');if(box){box.textContent='';if(!hist.length){box.textContent='अभी कोई इतिहास उपलब्ध नहीं';}else{hist.slice(0,10).forEach(x=>{const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #223149';const left=document.createElement('span');left.textContent=(x.signal||'—')+' · '+new Date((x.candle_time||0)*1000).toLocaleString();const right=document.createElement('b');right.textContent=money(x.reference_close);row.append(left,right);box.append(row);});}}
 }catch(e){el('signal').textContent='कनेक्शन की प्रतीक्षा';el('updated').textContent='Dashboard server से डेटा नहीं मिला';const live=el('live');if(live){live.className='live down';live.textContent='● SERVER CHECK FAILED';}}
 load();setInterval(load,10000);
@@ -84,7 +84,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             with SIGNAL_LOCK:
                 checked = LAST_CHECKED_AT
                 age = max(0, int(time.time() - checked)) if checked else None
-                payload = {"ok": True, "market": "Binance Spot", "pair": "BTCUSDT",
+                payload = {"ok": True, "market": "Binance Futures", "pair": "BTCUSDT",
                            "stale": age is None or age > 1500, "last_checked_epoch": checked,
                            "age_seconds": age, "last_error": LAST_ERROR}
                 body = json.dumps(payload, separators=(",", ":")).encode()
@@ -114,7 +114,7 @@ def start_dashboard():
 
 if __name__ == "__main__":
     start_dashboard()
-    logging.info("ER INDIAN Triple AI started | Binance Spot only | signal-only")
+    logging.info("ER INDIAN Triple AI started | Binance Futures only | signal-only")
     last_notified_candle = None
     while True:
         try:
@@ -128,12 +128,12 @@ if __name__ == "__main__":
                 if not LATEST_HISTORY or LATEST_HISTORY[-1].get("candle_time") != result.get("candle_time"):
                     LATEST_HISTORY.append(result.copy())
                     del LATEST_HISTORY[:-100]
-            logging.info("TRIPLE_AI_SPOT_SIGNAL %s", json.dumps(result, sort_keys=True))
+            logging.info("BINANCE_FUTURES_SIGNAL %s", json.dumps(result, sort_keys=True))
             if result["candle_time"] != last_notified_candle:
                 if send_signal(result):
                     last_notified_candle = result["candle_time"]
         except Exception as exc:
             with SIGNAL_LOCK:
                 LAST_ERROR = type(exc).__name__
-            logging.exception("Spot signal cycle failed; will retry next cycle")
+            logging.exception("Futures signal cycle failed; will retry next cycle")
         time.sleep(POLL_SECONDS)
