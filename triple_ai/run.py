@@ -1,7 +1,7 @@
 """Binance Futures-only Triple-AI runner plus read-only live dashboard."""
 import json, logging, os, threading, time
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom urllib.parse import urlparse, parse_qs
 from market import completed_candles
 from engine import analyze
 from notifier import send_signal
@@ -32,7 +32,7 @@ footer{margin-top:18px;color:#71829d;font-size:12px;line-height:1.7}
 @media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.card{padding:28px}}
 </style></head><body><main>
 <div class="top"><div class="brand">ER INDIAN · TRIPLE AI</div><div id="live" class="live">● CONNECTING</div></div>
-<h1>Binance Futures Signal Board</h1><div class="sub">BTCUSDT Perpetual · 15 मिनट · Technical Trend + Breakout</div>
+<h1>Binance Futures Signal Board</h1><div class="sub">BTCUSDT Perpetual · Technical Trend + Breakout</div>\n<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center"><label for="tf" class="muted">Timeframe</label><select id="tf" style="padding:11px 14px;border-radius:10px;background:#111b2c;color:#edf3ff;border:1px solid #34445f"><option>5m</option><option selected>15m</option><option>1h</option><option>4h</option></select><a href="https://github.com/Ashubugli/ER-INDIAN-TRADING-BOT/actions/workflows/bot.yml" target="_blank" style="padding:11px 14px;border-radius:10px;background:#245c92;color:white;text-decoration:none;font-weight:700">▶ RUN WORKFLOW</a></div>
 <section class="card"><div class="label">LATEST SIGNAL</div><div id="signal" class="signal wait">लोड हो रहा है…</div>
 <div class="muted">Reference price</div><div id="price" class="price">—</div><div id="updated" class="muted" style="margin-top:8px">डेटा प्राप्त हो रहा है</div>
 <div class="grid">
@@ -51,15 +51,15 @@ footer{margin-top:18px;color:#71829d;font-size:12px;line-height:1.7}
 const el=id=>document.getElementById(id);
 const money=v=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2})+' USDT';
 const num=v=>v==null?'—':Number(v).toFixed(2);
-async function load(){try{const [r,sr,hr]=await Promise.all([fetch('/api/signal',{cache:'no-store'}),fetch('/api/status',{cache:'no-store'}),fetch('/api/history',{cache:'no-store'})]);if(!r.ok||!sr.ok)throw Error('HTTP '+r.status+'/'+sr.status);const d=await r.json(),st=await sr.json(),hist=await hr.json();const live=el('live');if(live){live.className='live '+(st.stale?'stale':'');live.textContent=st.stale?'● DATA STALE':'● LIVE · BINANCE FUTURES';}
+async function load(){try{const [r,sr,hr]=await Promise.all([fetch('/api/signal?interval='+encodeURIComponent(el('tf').value),{cache:'no-store'}),fetch('/api/status?interval='+encodeURIComponent(el('tf').value),{cache:'no-store'}),fetch('/api/history?interval='+encodeURIComponent(el('tf').value),{cache:'no-store'})]);if(!r.ok||!sr.ok)throw Error('HTTP '+r.status+'/'+sr.status);const d=await r.json(),st=await sr.json(),hist=await hr.json();const live=el('live');if(live){live.className='live '+(st.stale?'stale':'');live.textContent=st.stale?'● DATA STALE':'● LIVE · BINANCE FUTURES';}
 if(!d.signal){el('signal').textContent='डेटा का इंतजार';el('updated').textContent='पहला Binance विश्लेषण आते ही सिग्नल दिखेगा';return}
 el('signal').textContent=d.signal;el('signal').className='signal '+d.signal.toLowerCase();
 el('price').textContent=money(d.reference_close);el('sl').textContent=money(d.stop_loss);el('t1').textContent=money(d.target_1);el('t2').textContent=money(d.target_2);
 el('score').textContent=d.ensemble_score;el('rsi').textContent=num(d.rsi);el('ema20').textContent=money(d.ema20);el('ema50').textContent=money(d.ema50);
 el('votes').textContent=[d.technical_vote].join(' / ');
-el('updated').textContent='Signal time (UTC): '+(d.checked_at||'—');el('refresh').textContent=new Date().toLocaleTimeString();const box=el('history');if(box){box.textContent='';if(!hist.length){box.textContent='अभी कोई इतिहास उपलब्ध नहीं';}else{hist.slice(0,10).forEach(x=>{const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #223149';const left=document.createElement('span');left.textContent=(x.signal||'—')+' · '+new Date((x.candle_time||0)*1000).toLocaleString();const right=document.createElement('b');right.textContent=money(x.reference_close);row.append(left,right);box.append(row);});}}
+el('updated').textContent='Timeframe: '+d.timeframe+' · Signal time (UTC): '+(d.checked_at||'—');el('refresh').textContent=new Date().toLocaleTimeString();const box=el('history');if(box){box.textContent='';if(!hist.length){box.textContent='अभी कोई इतिहास उपलब्ध नहीं';}else{hist.slice(0,10).forEach(x=>{const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #223149';const left=document.createElement('span');left.textContent=(x.signal||'—')+' · '+new Date((x.candle_time||0)*1000).toLocaleString();const right=document.createElement('b');right.textContent=money(x.reference_close);row.append(left,right);box.append(row);});}}
 }catch(e){el('signal').textContent='कनेक्शन की प्रतीक्षा';el('updated').textContent='Dashboard server से डेटा नहीं मिला';const live=el('live');if(live){live.className='live down';live.textContent='● SERVER CHECK FAILED';}}
-load();setInterval(load,10000);
+el('tf').addEventListener('change',load);load();setInterval(load,10000);
 </script></body></html>"""
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -91,7 +91,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
-        elif self.path == "/" or self.path.startswith("/?"):
+        elif parsed.path == "/":
             body = DASHBOARD.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
