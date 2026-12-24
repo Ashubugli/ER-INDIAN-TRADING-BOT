@@ -3,6 +3,8 @@ import logging
 import os
 import requests
 
+from signal_card import create_signal_card
+
 def _price(value):
     return "—" if value is None else f"{value:,.2f} USDT"
 
@@ -26,10 +28,12 @@ def send_signal(item):
         "Futures are high risk. LONG/SHORT are research signals, not guaranteed profit."
     )
     try:
+        card = create_signal_card(item.get("signal", "WAIT"))
         response = requests.post(
-            "https://api.telegram.org/bot" + token + "/sendMessage",
-            json={"chat_id": chat_id, "text": message, "disable_web_page_preview": True},
-            timeout=15,
+            "https://api.telegram.org/bot" + token + "/sendPhoto",
+            data={"chat_id": chat_id, "caption": message},
+            files={"photo": ("er-futures-signal.png", card, "image/png")},
+            timeout=30,
         )
         try:
             payload = response.json()
