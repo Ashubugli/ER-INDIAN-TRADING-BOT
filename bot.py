@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import requests
 
+from signal_card import create_signal_card
 from market_data import (
     get_market_data,
     calculate_rsi,
@@ -21,7 +22,7 @@ log = logging.getLogger("er-indian-signal-bot")
 
 
 def send_telegram_notification(message):
-    """Send a signal message using GitHub Actions repository secrets."""
+    """Send a red signal image card and the full report to Telegram."""
     token = os.getenv("TELEGRAM_BOT_TOKEN")
     chat_id = os.getenv("TELEGRAM_CHAT_ID")
 
@@ -30,11 +31,17 @@ def send_telegram_notification(message):
             "Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID GitHub Actions secret"
         )
 
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    signal = next(
+        (word for word in ("BUY", "SELL", "WAIT") if f"SIGNAL: {word}" in message),
+        "WAIT",
+    )
+    card = create_signal_card(signal)
+    url = f"https://api.telegram.org/bot{token}/sendPhoto"
     response = requests.post(
         url,
-        json={"chat_id": chat_id, "text": message},
-        timeout=20,
+        data={"chat_id": chat_id, "caption": message},
+        files={"photo": ("er-signal.png", card, "image/png")},
+        timeout=30,
     )
     response.raise_for_status()
     payload = response.json()
@@ -42,7 +49,7 @@ def send_telegram_notification(message):
         raise RuntimeError(
             f"Telegram API rejected the message: {payload.get('description', 'unknown error')}"
         )
-    log.info("Telegram notification sent successfully.")
+    log.info("Telegram red signal card sent successfully.")
 
 
 def main():
@@ -113,7 +120,7 @@ def main():
 
     message_lines = [
         "🤖 ER INDIAN TRADING BOT",
-        f"Signal: {signal}",
+        f"🔴 SIGNAL: {signal} 🔴",
         "Pair: BTCUSDT (Binance Spot public market data)",
         "Timeframe: 15 minutes — completed candle",
         f"Reference close: {reference_price:,.2f} USDT",
