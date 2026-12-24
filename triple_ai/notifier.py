@@ -1,4 +1,4 @@
-"""Telegram notifications for Binance USDⓈ-M Futures signals only; never place orders."""
+"""Telegram notifications for Binance USDⓈ-M Futures signals only."""
 import logging
 import os
 import requests
@@ -12,10 +12,11 @@ def send_signal(item):
     if not token or not chat_id:
         logging.error("Telegram disabled: required environment variables are missing")
         return False
+    timeframe = item.get("timeframe", "15m")
     message = (
         "🤖 ER INDIAN — BINANCE FUTURES SIGNALS\n"
         "Market: BINANCE USDⓈ-M FUTURES | Pair: BTCUSDT PERPETUAL\n"
-        f"Timeframe: 15m completed candle | UTC: {item['checked_at']}\n"
+        f"Timeframe: {timeframe} completed candle | UTC: {item['checked_at']}\n"
         f"Signal: {item['signal']}\n"
         f"Reference: {_price(item['reference_close'])}\n"
         f"Stop loss: {_price(item['stop_loss'])}\n"
@@ -38,7 +39,7 @@ def send_signal(item):
             logging.error("Telegram delivery rejected (HTTP %s): %s",
                           response.status_code, payload.get("description", "no Telegram error details"))
             return False
-        logging.info("Telegram Binance Futures signal delivered")
+        logging.info("Telegram Binance Futures signal delivered (%s)", timeframe)
         return True
     except requests.RequestException as exc:
         logging.error("Telegram network request failed (%s)", type(exc).__name__)
