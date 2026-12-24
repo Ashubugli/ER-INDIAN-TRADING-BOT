@@ -33,7 +33,7 @@ def send_telegram_notification(message):
         )
 
     url = f"https://api.telegram.org/bot{token}/sendPhoto"
-    signal = next((word for word in ("BUY", "SELL", "WAIT") if f"SIGNAL: {word}" in message), "WAIT")
+    signal = next((word for word in ("BUY", "SELL", "WAIT") if f": {word} " in message), "WAIT")
     card = create_signal_card(signal)
     response = requests.post(
         url,
