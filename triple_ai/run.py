@@ -9,6 +9,9 @@ from notifier import send_signal
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 POLL_SECONDS = max(60, int(os.getenv("POLL_SECONDS", "60")))
 LATEST_SIGNAL = None
+LATEST_HISTORY = []
+LAST_ERROR = None
+LAST_CHECKED_AT = None
 SIGNAL_LOCK = threading.Lock()
 
 DASHBOARD = r"""<!doctype html>
@@ -28,7 +31,7 @@ h1{font-size:clamp(24px,5vw,38px);margin:18px 0 5px}.sub{color:#9aa9c2;font-size
 footer{margin-top:18px;color:#71829d;font-size:12px;line-height:1.7}
 @media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.card{padding:28px}}
 </style></head><body><main>
-<div class="top"><div class="brand">ER INDIAN · TRIPLE AI</div><div class="live">● LIVE DASHBOARD</div></div>
+<div class="top"><div class="brand">ER INDIAN · TRIPLE AI</div><div id="live" class="live">● CONNECTING</div></div>
 <h1>Binance Spot Signal Board</h1><div class="sub">BTCUSDT · 15 मिनट · Technical AI + Quant AI + Hybrid AI</div>
 <section class="card"><div class="label">LATEST SIGNAL</div><div id="signal" class="signal wait">लोड हो रहा है…</div>
 <div class="muted">Reference price</div><div id="price" class="price">—</div><div id="updated" class="muted" style="margin-top:8px">डेटा प्राप्त हो रहा है</div>
@@ -47,14 +50,14 @@ footer{margin-top:18px;color:#71829d;font-size:12px;line-height:1.7}
 const el=id=>document.getElementById(id);
 const money=v=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2})+' USDT';
 const num=v=>v==null?'—':Number(v).toFixed(2);
-async function load(){try{const r=await fetch('/api/signal',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();
+async function load(){try{const [r,sr]=await Promise.all([fetch('/api/signal',{cache:'no-store'}),fetch('/api/status',{cache:'no-store'})]);if(!r.ok||!sr.ok)throw Error('HTTP '+r.status+'/'+sr.status);const d=await r.json(),st=await sr.json();const live=el('live');if(live){live.className='live '+(st.stale?'stale':'');live.textContent=st.stale?'● DATA STALE':'● LIVE · BINANCE SPOT';}
 if(!d.signal){el('signal').textContent='डेटा का इंतजार';el('updated').textContent='पहला Binance विश्लेषण आते ही सिग्नल दिखेगा';return}
 el('signal').textContent=d.signal;el('signal').className='signal '+d.signal.toLowerCase();
 el('price').textContent=money(d.reference_close);el('sl').textContent=money(d.stop_loss);el('t1').textContent=money(d.target_1);el('t2').textContent=money(d.target_2);
 el('score').textContent=d.ensemble_score;el('rsi').textContent=num(d.rsi);el('ema20').textContent=money(d.ema20);el('ema50').textContent=money(d.ema50);
 el('votes').textContent=[d.technical_vote,d.quant_vote,d.hybrid_vote].join(' / ');
 el('updated').textContent='Signal time (UTC): '+(d.checked_at||'—');el('refresh').textContent=new Date().toLocaleTimeString();
-}catch(e){el('signal').textContent='कनेक्शन की प्रतीक्षा';el('updated').textContent='Dashboard server से डेटा नहीं मिला';}}
+}catch(e){el('signal').textContent='कनेक्शन की प्रतीक्षा';el('updated').textContent='Dashboard server से डेटा नहीं मिला';const live=el('live');if(live){live.className='live down';live.textContent='● SERVER CHECK FAILED';}}
 load();setInterval(load,10000);
 </script></body></html>"""
 
@@ -67,6 +70,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
         elif self.path == "/api/signal":
             with SIGNAL_LOCK:
                 body = json.dumps(LATEST_SIGNAL or {"signal": None}, separators=(",", ":")).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+        elif self.path == "/api/history":
+            with SIGNAL_LOCK:
+                body = json.dumps(LATEST_HISTORY[-50:][::-1], separators=(",", ":")).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+        elif self.path == "/api/status":
+            with SIGNAL_LOCK:
+                checked = LAST_CHECKED_AT
+                age = max(0, int(time.time() - checked)) if checked else None
+                payload = {"ok": True, "market": "Binance Spot", "pair": "BTCUSDT",
+                           "stale": age is None or age > 1500, "last_checked_epoch": checked,
+                           "age_seconds": age, "last_error": LAST_ERROR}
+                body = json.dumps(payload, separators=(",", ":")).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
@@ -102,10 +122,17 @@ if __name__ == "__main__":
             result["checked_at"] = datetime.now(timezone.utc).isoformat()
             with SIGNAL_LOCK:
                 LATEST_SIGNAL = result
+                LAST_CHECKED_AT = time.time()
+                LAST_ERROR = None
+                if not LATEST_HISTORY or LATEST_HISTORY[-1].get("candle_time") != result.get("candle_time"):
+                    LATEST_HISTORY.append(result.copy())
+                    del LATEST_HISTORY[:-100]
             logging.info("TRIPLE_AI_SPOT_SIGNAL %s", json.dumps(result, sort_keys=True))
             if result["candle_time"] != last_notified_candle:
                 if send_signal(result):
                     last_notified_candle = result["candle_time"]
-        except Exception:
+        except Exception as exc:
+            with SIGNAL_LOCK:
+                LAST_ERROR = type(exc).__name__
             logging.exception("Spot signal cycle failed; will retry next cycle")
         time.sleep(POLL_SECONDS)
