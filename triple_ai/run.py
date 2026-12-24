@@ -30,7 +30,7 @@ main{max-width:920px;margin:auto;padding:22px 16px 40px}.top{display:flex;justif
 .brand{font-size:14px;letter-spacing:2px;color:#9db4d8}.live{font-size:12px;color:#75e0a1;border:1px solid #285b48;padding:7px 11px;border-radius:30px}
 h1{font-size:clamp(24px,5vw,38px);margin:18px 0 5px}.muted{color:#9aa9c2;font-size:13px}
 .card{margin-top:20px;padding:22px;border:1px solid #26344b;border-radius:20px;background:#101a2b}
-.signal{font-size:clamp(42px,10vw,68px);font-weight:850;margin:10px 0}.wait{color:#f4c66b}.long{color:#5ee0a0}.short{color:#ff7f87}
+.signal{font-size:clamp(42px,10vw,68px);font-weight:850;margin:10px 0}.wait{color:#ff4d4f}.long{color:#ff4d4f}.short{color:#ff4d4f}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
 .metric{padding:15px;background:#111b2c;border:1px solid #223149;border-radius:14px}.metric b{display:block;font-size:18px;margin-top:7px;overflow-wrap:anywhere}
 select,.run{padding:11px 14px;border-radius:10px;background:#111b2c;color:#edf3ff;border:1px solid #34445f;font-weight:700}
