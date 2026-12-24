@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 
 import requests
 
+from triple_ai.signal_card import create_signal_card
+
 from market_data import (
     get_market_data,
     calculate_rsi,
@@ -30,11 +32,14 @@ def send_telegram_notification(message):
             "Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID GitHub Actions secret"
         )
 
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    url = f"https://api.telegram.org/bot{token}/sendPhoto"
+    signal = next((word for word in ("BUY", "SELL", "WAIT") if f"SIGNAL: {word}" in message), "WAIT")
+    card = create_signal_card(signal)
     response = requests.post(
         url,
-        json={"chat_id": chat_id, "text": message},
-        timeout=20,
+        data={"chat_id": chat_id, "caption": message},
+        files={"photo": ("er-signal.png", card, "image/png")},
+        timeout=30,
     )
     response.raise_for_status()
     payload = response.json()
