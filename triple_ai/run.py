@@ -24,7 +24,7 @@ main{max-width:920px;margin:auto;padding:22px 16px 40px}.top{display:flex;align-
 h1{font-size:clamp(24px,5vw,38px);margin:18px 0 5px}.sub{color:#9aa9c2;font-size:14px}
 .card{margin-top:22px;padding:22px;border:1px solid #26344b;border-radius:20px;background:linear-gradient(145deg,#111d31,#0d1524)}
 .label{font-size:12px;color:#9aa9c2;letter-spacing:1.5px}.signal{font-size:clamp(42px,10vw,68px);font-weight:850;line-height:1.2;margin:10px 0}
-.wait{color:#f4c66b}.buy{color:#5ee0a0}.sell{color:#ff7f87}.price{font-size:25px;font-weight:700}.muted{color:#9aa9c2;font-size:13px}
+.wait{color:#f4c66b}.long{color:#5ee0a0}.short{color:#ff7f87}.price{font-size:25px;font-weight:700}.muted{color:#9aa9c2;font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
 .metric{padding:15px;background:#111b2c;border:1px solid #223149;border-radius:14px}.metric b{display:block;font-size:18px;margin-top:7px;overflow-wrap:anywhere}
 .notice{margin-top:16px;padding:14px;border-radius:12px;background:#172337;color:#bdcbe0;font-size:13px;line-height:1.6}
@@ -44,7 +44,7 @@ footer{margin-top:18px;color:#71829d;font-size:12px;line-height:1.7}
 <div class="metric"><span class="label">EMA 20</span><b id="ema20">—</b></div>
 <div class="metric"><span class="label">EMA 50</span><b id="ema50">—</b></div>
 <div class="metric"><span class="label">ENGINE</span><b id="votes">—</b></div>
-</div><div class="notice">सिर्फ Binance Futures रिसर्च सिग्नल। कोई ऑटो ऑर्डर नहीं। SELL का मतलब Futures होल्डिंग से निकलना/बचना है, Short Selling नहीं। WAIT का मतलब अभी ट्रेड नहीं। मुनाफे की गारंटी नहीं।</div></section>
+</div><div class="notice">सिर्फ Binance Futures रिसर्च सिग्नल। कोई ऑटो ऑर्डर नहीं। LONG का मतलब संभावित खरीद दिशा और SHORT का मतलब संभावित गिरावट दिशा है। WAIT का मतलब अभी ट्रेड नहीं। मुनाफे की गारंटी नहीं।</div></section>
 <section class="card"><div class="label">RECENT SIGNAL HISTORY</div><div id="history" class="muted" style="margin-top:12px">अभी कोई इतिहास उपलब्ध नहीं</div></section>
 <footer>यह पेज हर 10 सेकंड में नवीनतम उपलब्ध विश्लेषण चेक करता है। विश्लेषण 15-मिनट की पूरी हुई कैंडल पर अपडेट होता है।<br>Last refresh: <span id="refresh">—</span></footer>
 </main><script>
@@ -84,7 +84,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             with SIGNAL_LOCK:
                 checked = LAST_CHECKED_AT
                 age = max(0, int(time.time() - checked)) if checked else None
-                payload = {"ok": True, "market": "Binance Futures", "pair": "BTCUSDT",
+                payload = {"ok": True, "market": "Binance USDⓈ-M Futures", "pair": "BTCUSDT",
                            "stale": age is None or age > 1500, "last_checked_epoch": checked,
                            "age_seconds": age, "last_error": LAST_ERROR}
                 body = json.dumps(payload, separators=(",", ":")).encode()
@@ -114,7 +114,7 @@ def start_dashboard():
 
 if __name__ == "__main__":
     start_dashboard()
-    logging.info("ER INDIAN Triple AI started | Binance Futures only | signal-only")
+    logging.info("ER INDIAN started | Binance USD-M Futures | LONG/SHORT/WAIT | signal-only")
     last_notified_candle = None
     while True:
         try:
