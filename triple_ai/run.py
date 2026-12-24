@@ -43,7 +43,7 @@ select,.run{padding:11px 14px;border-radius:10px;background:#111b2c;color:#edf3f
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center">
 <label class="muted" for="tf">Timeframe</label>
 <select id="tf"><option>5m</option><option selected>15m</option><option>1h</option><option>4h</option></select>
-<a class="run" href="https://github.com/Ashubugli/ER-INDIAN-TRADING-BOT/actions/workflows/bot.yml" target="_blank" rel="noopener">▶ RUN WORKFLOW</a>
+<a class="run" href="https://github.com/Ashubugli/ER-INDIAN-TRADING-BOT/actions/workflows/main.yml" target="_blank" rel="noopener">▶ RUN WORKFLOW</a>
 </div>
 <section class="card"><div class="muted">LATEST SIGNAL</div><div id="signal" class="signal wait">लोड हो रहा है…</div>
 <div class="muted">Reference price</div><div id="price" style="font-size:25px;font-weight:700">—</div><div id="updated" class="muted">डेटा प्राप्त हो रहा है</div>
