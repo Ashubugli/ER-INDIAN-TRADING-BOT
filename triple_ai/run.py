@@ -20,7 +20,7 @@ DASHBOARD = r"""<!doctype html>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#080d18;color:#edf3ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:920px;margin:auto;padding:22px 16px 40px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.brand{font-size:14px;letter-spacing:2px;color:#9db4d8}.live{font-size:12px;color:#75e0a1;border:1px solid #285b48;padding:7px 11px;border-radius:30px}
+.brand{font-size:14px;letter-spacing:2px;color:#9db4d8}.live{font-size:12px;color:#75e0a1;border:1px solid #285b48;padding:7px 11px;border-radius:30px}.live.stale{color:#f4c66b;border-color:#705a2b}.live.down{color:#ff7f87;border-color:#713b45}
 h1{font-size:clamp(24px,5vw,38px);margin:18px 0 5px}.sub{color:#9aa9c2;font-size:14px}
 .card{margin-top:22px;padding:22px;border:1px solid #26344b;border-radius:20px;background:linear-gradient(145deg,#111d31,#0d1524)}
 .label{font-size:12px;color:#9aa9c2;letter-spacing:1.5px}.signal{font-size:clamp(42px,10vw,68px);font-weight:850;line-height:1.2;margin:10px 0}
@@ -45,18 +45,19 @@ footer{margin-top:18px;color:#71829d;font-size:12px;line-height:1.7}
 <div class="metric"><span class="label">EMA 50</span><b id="ema50">—</b></div>
 <div class="metric"><span class="label">AI VOTES T / Q / H</span><b id="votes">—</b></div>
 </div><div class="notice">सिर्फ Binance Spot रिसर्च सिग्नल। कोई ऑटो ऑर्डर नहीं। SELL का मतलब Spot होल्डिंग से निकलना/बचना है, Short Selling नहीं। WAIT का मतलब अभी ट्रेड नहीं। मुनाफे की गारंटी नहीं।</div></section>
+<section class="card"><div class="label">RECENT SIGNAL HISTORY</div><div id="history" class="muted" style="margin-top:12px">अभी कोई इतिहास उपलब्ध नहीं</div></section>
 <footer>यह पेज हर 10 सेकंड में नवीनतम उपलब्ध विश्लेषण चेक करता है। विश्लेषण 15-मिनट की पूरी हुई कैंडल पर अपडेट होता है।<br>Last refresh: <span id="refresh">—</span></footer>
 </main><script>
 const el=id=>document.getElementById(id);
 const money=v=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2})+' USDT';
 const num=v=>v==null?'—':Number(v).toFixed(2);
-async function load(){try{const [r,sr]=await Promise.all([fetch('/api/signal',{cache:'no-store'}),fetch('/api/status',{cache:'no-store'})]);if(!r.ok||!sr.ok)throw Error('HTTP '+r.status+'/'+sr.status);const d=await r.json(),st=await sr.json();const live=el('live');if(live){live.className='live '+(st.stale?'stale':'');live.textContent=st.stale?'● DATA STALE':'● LIVE · BINANCE SPOT';}
+async function load(){try{const [r,sr,hr]=await Promise.all([fetch('/api/signal',{cache:'no-store'}),fetch('/api/status',{cache:'no-store'}),fetch('/api/history',{cache:'no-store'})]);if(!r.ok||!sr.ok)throw Error('HTTP '+r.status+'/'+sr.status);const d=await r.json(),st=await sr.json(),hist=await hr.json();const live=el('live');if(live){live.className='live '+(st.stale?'stale':'');live.textContent=st.stale?'● DATA STALE':'● LIVE · BINANCE SPOT';}
 if(!d.signal){el('signal').textContent='डेटा का इंतजार';el('updated').textContent='पहला Binance विश्लेषण आते ही सिग्नल दिखेगा';return}
 el('signal').textContent=d.signal;el('signal').className='signal '+d.signal.toLowerCase();
 el('price').textContent=money(d.reference_close);el('sl').textContent=money(d.stop_loss);el('t1').textContent=money(d.target_1);el('t2').textContent=money(d.target_2);
 el('score').textContent=d.ensemble_score;el('rsi').textContent=num(d.rsi);el('ema20').textContent=money(d.ema20);el('ema50').textContent=money(d.ema50);
 el('votes').textContent=[d.technical_vote,d.quant_vote,d.hybrid_vote].join(' / ');
-el('updated').textContent='Signal time (UTC): '+(d.checked_at||'—');el('refresh').textContent=new Date().toLocaleTimeString();
+el('updated').textContent='Signal time (UTC): '+(d.checked_at||'—');el('refresh').textContent=new Date().toLocaleTimeString();const box=el('history');if(box){box.textContent='';if(!hist.length){box.textContent='अभी कोई इतिहास उपलब्ध नहीं';}else{hist.slice(0,10).forEach(x=>{const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #223149';const left=document.createElement('span');left.textContent=(x.signal||'—')+' · '+new Date((x.candle_time||0)*1000).toLocaleString();const right=document.createElement('b');right.textContent=money(x.reference_close);row.append(left,right);box.append(row);});}}
 }catch(e){el('signal').textContent='कनेक्शन की प्रतीक्षा';el('updated').textContent='Dashboard server से डेटा नहीं मिला';const live=el('live');if(live){live.className='live down';live.textContent='● SERVER CHECK FAILED';}}
 load();setInterval(load,10000);
 </script></body></html>"""
