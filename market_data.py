@@ -1,3 +1,5 @@
+import time
+
 import requests
 
 
@@ -6,14 +8,15 @@ BINANCE_KLINES_URL = "https://data-api.binance.vision/api/v3/klines"
 
 def get_market_data(symbol="BTCUSDT", granularity=900):
     """Fetch completed 15-minute BTCUSDT spot candles from Binance public market data."""
-    if symbol.upper() != "BTCUSDT":
+    normalized_symbol = symbol.upper()
+    if normalized_symbol != "BTCUSDT":
         raise ValueError("This signal bot currently supports Binance BTCUSDT only")
     if granularity != 900:
         raise ValueError("This bot is configured for 15-minute candles only")
 
     response = requests.get(
         BINANCE_KLINES_URL,
-        params={"symbol": "BTCUSDT", "interval": "15m", "limit": 100},
+        params={"symbol": normalized_symbol, "interval": "15m", "limit": 100},
         headers={"Accept": "application/json", "User-Agent": "ER-Indian-Signal-Bot/1.0"},
         timeout=20,
     )
@@ -22,21 +25,42 @@ def get_market_data(symbol="BTCUSDT", granularity=900):
 
     if not isinstance(candles, list):
         raise ValueError(f"Unexpected Binance market-data response: {candles}")
-    if len(candles) < 52:
-        raise ValueError(f"Binance returned insufficient BTCUSDT candles: {len(candles)}")
 
-    # Binance returns the currently forming candle as the final row; exclude it.
-    completed = candles[:-1]
-    parsed = [
-        {
+    # Binance kline field 6 is the candle close time in milliseconds.
+    # Do not blindly discard the final row: it may already be fully closed
+    # when the workflow starts exactly on a 15-minute boundary.
+    now_ms = int(time.time() * 1000)
+    completed_rows = [
+        row for row in candles
+        if isinstance(row, list) and len(row) >= 7 and int(row[6]) < now_ms
+    ]
+    if len(completed_rows) < 52:
+        raise ValueError(
+            "Binance returned insufficient completed BTCUSDT candles: "
+            f"{len(completed_rows)}"
+        )
+
+    parsed = []
+    for row in completed_rows:
+        candle = {
             "time": int(row[0]) // 1000,  # Binance timestamps are milliseconds.
             "open": float(row[1]),
             "high": float(row[2]),
             "low": float(row[3]),
             "close": float(row[4]),
         }
-        for row in completed
-    ]
+        if not all(
+            value > 0
+            for value in (candle["open"], candle["high"], candle["low"], candle["close"])
+        ):
+            raise ValueError("Binance returned a candle with a non-positive OHLC price")
+        if candle["high"] < max(candle["open"], candle["close"], candle["low"]):
+            raise ValueError("Binance returned an invalid candle high")
+        if candle["low"] > min(candle["open"], candle["close"], candle["high"]):
+            raise ValueError("Binance returned an invalid candle low")
+        parsed.append(candle)
+
+    parsed.sort(key=lambda candle: candle["time"])
     return parsed
 
 
