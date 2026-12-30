@@ -54,7 +54,7 @@ def send_telegram_notification(message):
 
 def main():
     symbol = os.getenv("BOT_SYMBOL", "BTCUSDT").upper()
-    candles = get_market_data(symbol=symbol, granularity=900)
+    candles = get_market_data(symbol=symbol, granularity=3600)
     closes = [candle["close"] for candle in candles]
 
     rsi = calculate_rsi(closes)
@@ -97,7 +97,7 @@ def main():
     print("ER INDIAN TRADING BOT — SIGNAL ONLY")
     print("Data source: Binance BTCUSDT Spot public market data")
     print("Pair: BTCUSDT (Binance Spot)")
-    print("Timeframe: 15 minutes — completed candles only")
+    print("Timeframe: 1 hour — completed candles only")
     print(f"Reference candle close: {reference_price:.2f} USDT")
     print(f"RSI(14): {rsi:.2f}")
     print(f"EMA(20): {ema20:.2f} USDT")
@@ -122,7 +122,7 @@ def main():
         "🤖 ER INDIAN TRADING BOT",
         f"🔴 SIGNAL: {signal} 🔴",
         "Pair: BTCUSDT (Binance Spot public market data)",
-        "Timeframe: 15 minutes — completed candle",
+        "Timeframe: 1 hour — completed candle",
         f"Reference close: {reference_price:,.2f} USDT",
         f"RSI(14): {rsi:.2f}",
         f"EMA 20: {ema20:,.2f} USDT",
