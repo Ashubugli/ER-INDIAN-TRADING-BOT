@@ -6,17 +6,17 @@ import requests
 BINANCE_KLINES_URL = "https://data-api.binance.vision/api/v3/klines"
 
 
-def get_market_data(symbol="BTCUSDT", granularity=900):
-    """Fetch completed 15-minute BTCUSDT spot candles from Binance public market data."""
+def get_market_data(symbol="BTCUSDT", granularity=3600):
+    """Fetch completed 1-hour BTCUSDT spot candles from Binance public market data."""
     normalized_symbol = symbol.upper()
     if normalized_symbol != "BTCUSDT":
         raise ValueError("This signal bot currently supports Binance BTCUSDT only")
-    if granularity != 900:
-        raise ValueError("This bot is configured for 15-minute candles only")
+    if granularity != 3600:
+        raise ValueError("This bot is configured for 1-hour candles only")
 
     response = requests.get(
         BINANCE_KLINES_URL,
-        params={"symbol": normalized_symbol, "interval": "15m", "limit": 100},
+        params={"symbol": normalized_symbol, "interval": "1h", "limit": 100},
         headers={"Accept": "application/json", "User-Agent": "ER-Indian-Signal-Bot/1.0"},
         timeout=20,
     )
@@ -27,8 +27,6 @@ def get_market_data(symbol="BTCUSDT", granularity=900):
         raise ValueError(f"Unexpected Binance market-data response: {candles}")
 
     # Binance kline field 6 is the candle close time in milliseconds.
-    # Do not blindly discard the final row: it may already be fully closed
-    # when the workflow starts exactly on a 15-minute boundary.
     now_ms = int(time.time() * 1000)
     completed_rows = [
         row for row in candles
@@ -43,7 +41,7 @@ def get_market_data(symbol="BTCUSDT", granularity=900):
     parsed = []
     for row in completed_rows:
         candle = {
-            "time": int(row[0]) // 1000,  # Binance timestamps are milliseconds.
+            "time": int(row[0]) // 1000,
             "open": float(row[1]),
             "high": float(row[2]),
             "low": float(row[3]),
