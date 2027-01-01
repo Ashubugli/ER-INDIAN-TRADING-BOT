@@ -1,32 +1,32 @@
-# ER INDIAN TRADING BOT — BTCUSDT Signal Only
+# ER INDIAN — BTCUSDT Binance USDⓈ-M Futures Signal Bot
 
-This repository runs a **signal-only** BTCUSDT bot using Binance Spot public market data. It does not place trades and does not need Binance API keys.
+## Current configuration
+- Market: Binance USDⓈ-M Futures public market data (BTCUSDT).
+- Timeframe: 15-minute candles; the currently forming candle is excluded.
+- Schedule: GitHub Actions cron every 15 minutes (UTC: :00, :15, :30, :45). GitHub may start scheduled jobs a little late.
+- Output: LONG / SHORT / WAIT to Telegram.
+- Execution: signal-only. No API trading keys and no orders are submitted.
 
-## What it does
-- Reads Binance BTCUSDT Spot 15-minute candles.
-- Excludes the currently forming candle and calculates RSI(14), EMA(20), EMA(50), and ATR(14).
-- Produces `BUY`, `SELL`, or `WAIT` using the trend, RSI range, and completed-candle confirmation rules in `strategy.py`.
-- Sends a Telegram image card and signal report.
-- Calculates indicative ATR-based stop-loss and targets for BUY/SELL signals only. These are reference levels, not exchange orders.
+## Signal engine
+Three explainable rule-based votes are used (not machine-learning models):
+1. Technical: EMA 20/50/200 trend, RSI and MACD histogram.
+2. Quantitative: short and medium price momentum plus RSI regime.
+3. Hybrid: both votes agree, completed candle breaks prior high/low, candle body confirmation and volume filter.
 
-## GitHub Actions setup
-The workflow is `.github/workflows/python-app.yml`. It runs on a 15-minute schedule and can also be started manually from the Actions tab.
+LONG or SHORT is emitted only when all three votes agree; otherwise WAIT. This is designed to filter weak setups, not to maximize signal count or guarantee profit.
 
-Add these repository Actions secrets:
-- `TELEGRAM_BOT_TOKEN`
-- `TELEGRAM_CHAT_ID`
+## Telegram setup
+Add repository Actions secrets:
+- TELEGRAM_BOT_TOKEN
+- TELEGRAM_CHAT_ID
 
-The workflow installs `requirements.txt` and runs `python -u bot.py` with Python 3.11. No Binance credentials are required because the bot uses public market data.
+The workflow is `.github/workflows/python-app.yml`. Use Actions → ER Indian BTC Futures Signal Bot → Run workflow for a manual test. Check the run log if the Telegram message does not arrive.
 
-## Run locally
-```bash
-python -m pip install -r requirements.txt
-TELEGRAM_BOT_TOKEN=your_token TELEGRAM_CHAT_ID=your_chat_id python bot.py
-```
+## Risk levels
+For LONG/SHORT, reference SL is 1.5 ATR and targets are 1R and 2R. They are calculated from the last completed candle close, not an actual fill. Recalculate against the actual entry; fees, slippage, spread, leverage and funding are not included.
 
-Set `BOT_SYMBOL=BTCUSDT` if you want to make the default symbol explicit. The current implementation intentionally supports BTCUSDT Spot and 15-minute candles only.
-
-## Important
-- `BUY`, `SELL`, and `WAIT` are technical indicator outputs, not guaranteed predictions.
-- The bot is signal-only: **no automatic orders are placed**.
-- Confirm the live price and risk before making any trade. ATR-based levels can become stale if the entry price changes.
+## Safety and limitations
+- This repository sends signals only; it never opens, closes or manages a Futures position.
+- Never put Binance API keys in GitHub. Public market data needs no exchange key.
+- A cron schedule is not a guaranteed exact-second timer. GitHub Actions can delay scheduled starts.
+- No strategy guarantees profitable trades. Backtest and paper-trade before relying on signals.
