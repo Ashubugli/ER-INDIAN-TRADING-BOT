@@ -1,158 +1,78 @@
 import logging
 import os
 from datetime import datetime, timezone
-
 import requests
 
+from market_data import get_market_data
+from strategy import analyse
 from signal_card import create_signal_card
-from market_data import (
-    get_market_data,
-    calculate_rsi,
-    calculate_ema,
-    calculate_atr,
-)
-from strategy import trading_signal
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("er-indian-futures")
 
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(message)s",
-)
-log = logging.getLogger("er-indian-signal-bot")
-
-
-def send_telegram_notification(message):
-    """Send a red signal image card and the full report to Telegram."""
-    token = os.getenv("TELEGRAM_BOT_TOKEN")
-    chat_id = os.getenv("TELEGRAM_CHAT_ID")
-
+def send_telegram(message, signal):
+    token, chat_id = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
     if not token or not chat_id:
-        raise RuntimeError(
-            "Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID GitHub Actions secret"
-        )
-
-    signal = next(
-        (word for word in ("BUY", "SELL", "WAIT") if f"SIGNAL: {word}" in message),
-        "WAIT",
-    )
-    card = create_signal_card(signal)
-    url = f"https://api.telegram.org/bot{token}/sendPhoto"
+        raise RuntimeError("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID GitHub Actions secrets")
     response = requests.post(
-        url,
+        f"https://api.telegram.org/bot{token}/sendPhoto",
         data={"chat_id": chat_id, "caption": message},
-        files={"photo": ("er-signal.png", card, "image/png")},
+        files={"photo": ("er-futures-signal.png", create_signal_card(signal), "image/png")},
         timeout=30,
     )
     response.raise_for_status()
     payload = response.json()
     if not payload.get("ok"):
-        raise RuntimeError(
-            f"Telegram API rejected the message: {payload.get('description', 'unknown error')}"
-        )
-    log.info("Telegram red signal card sent successfully.")
+        raise RuntimeError(f"Telegram rejected message: {payload.get('description', 'unknown error')}")
 
 
 def main():
-    symbol = os.getenv("BOT_SYMBOL", "BTCUSDT").upper()
-    candles = get_market_data(symbol=symbol, granularity=3600)
-    closes = [candle["close"] for candle in candles]
+    candles = get_market_data("BTCUSDT", 900, 300)
+    result = analyse(candles)
+    signal, price, atr = result["signal"], result["price"], result["atr"]
+    # Reference levels only; actual fill, fees, funding and slippage differ.
+    if signal == "LONG":
+        stop, target1, target2 = price - 1.5 * atr, price + 1.5 * atr, price + 3.0 * atr
+    elif signal == "SHORT":
+        stop, target1, target2 = price + 1.5 * atr, price - 1.5 * atr, price - 3.0 * atr
+    else:
+        stop = target1 = target2 = None
 
-    rsi = calculate_rsi(closes)
-    ema20 = calculate_ema(closes, 20)
-    ema50 = calculate_ema(closes, 50)
-    ema20_previous = calculate_ema(closes[:-1], 20)
-    atr = calculate_atr(candles, 14)
-
-    last_candle = candles[-1]
-    previous_candle = candles[-2]
-    reference_price = last_candle["close"]
-    signal = trading_signal(
-        rsi,
-        reference_price,
-        ema20,
-        ema50,
-        ema20_previous,
-        last_candle,
-        previous_candle,
-    )
-    candle_time = datetime.fromtimestamp(
-        last_candle["time"], timezone.utc
-    ).strftime("%Y-%m-%d %H:%M UTC")
-
-    entry = stop_loss = target1 = target2 = None
-    if signal == "BUY":
-        entry = reference_price
-        stop_loss = entry - (1.5 * atr)
-        risk = entry - stop_loss
-        target1 = entry + risk
-        target2 = entry + (2.0 * risk)
-    elif signal == "SELL":
-        entry = reference_price
-        stop_loss = entry + (1.5 * atr)
-        risk = stop_loss - entry
-        target1 = entry - risk
-        target2 = entry - (2.0 * risk)
-
-    print("=" * 56)
-    print("ER INDIAN TRADING BOT — SIGNAL ONLY")
-    print("Data source: Binance BTCUSDT Spot public market data")
-    print("Pair: BTCUSDT (Binance Spot)")
-    print("Timeframe: 1 hour — completed candles only")
-    print(f"Reference candle close: {reference_price:.2f} USDT")
-    print(f"RSI(14): {rsi:.2f}")
-    print(f"EMA(20): {ema20:.2f} USDT")
-    print(f"EMA(50): {ema50:.2f} USDT")
-    print(f"ATR(14): {atr:.2f} USDT")
-    print(
-        "Last candle: "
-        + ("BULLISH" if last_candle["close"] > last_candle["open"]
-           else "BEARISH" if last_candle["close"] < last_candle["open"]
-           else "DOJI")
-    )
-    print(f"SIGNAL: {signal}")
-    if entry is not None:
-        print(f"Reference entry (last completed candle close): {entry:.2f} USDT")
-        print(f"Indicative stop loss: {stop_loss:.2f} USDT")
-        print(f"Target 1 (1R): {target1:.2f} USDT")
-        print(f"Target 2 (2R): {target2:.2f} USDT")
-    print("No orders have been placed.")
-    print("=" * 56)
-
-    message_lines = [
-        "🤖 ER INDIAN TRADING BOT",
-        f"🔴 SIGNAL: {signal} 🔴",
-        "Pair: BTCUSDT (Binance Spot public market data)",
-        "Timeframe: 1 hour — completed candle",
-        f"Reference close: {reference_price:,.2f} USDT",
-        f"RSI(14): {rsi:.2f}",
-        f"EMA 20: {ema20:,.2f} USDT",
-        f"EMA 50: {ema50:,.2f} USDT",
-        f"ATR(14): {atr:,.2f} USDT",
-        "Last candle: "
-        + ("BULLISH" if last_candle["close"] > last_candle["open"]
-           else "BEARISH" if last_candle["close"] < last_candle["open"]
-           else "DOJI"),
-        f"Candle time: {candle_time}",
+    candle_time = datetime.fromtimestamp(result["candle_time"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    votes = result["votes"]
+    lines = [
+        "🤖 ER INDIAN — TRIPLE CHECK FUTURES SIGNAL",
+        f"🔴 SIGNAL: {signal}",
+        "Market: Binance USDⓈ-M Futures | BTCUSDT",
+        "Timeframe: 15 minutes | Completed candle only",
+        f"Reference close: {price:,.2f} USDT",
+        f"RSI(14): {result['rsi']:.2f}",
+        f"EMA 20 / 50 / 200: {result['ema20']:,.2f} / {result['ema50']:,.2f} / {result['ema200']:,.2f}",
+        f"MACD histogram: {result['macd_hist']:.4f}",
+        f"ATR(14): {atr:,.2f} | Volume vs 20-candle avg: {result['volume_ratio']:.2f}x",
+        f"Votes (Technical / Quant / Hybrid): {votes[0]:+d} / {votes[1]:+d} / {votes[2]:+d}",
+        f"Last candle: {result['candle']} | Candle close: {candle_time}",
     ]
-    if entry is not None:
-        message_lines.extend([
-            f"Entry (last completed candle close): {entry:,.2f} USDT",
-            f"Stop Loss: {stop_loss:,.2f} USDT",
+    if stop is not None:
+        lines += [
+            f"Reference entry: {price:,.2f} USDT",
+            f"Indicative SL (1.5 ATR): {stop:,.2f} USDT",
             f"Target 1 (1R): {target1:,.2f} USDT",
             f"Target 2 (2R): {target2:,.2f} USDT",
-        ])
-    message_lines.extend([
-        "Signal only — no trade was placed.",
-        "BUY/SELL require trend, RSI range and candle confirmation; otherwise WAIT.",
-        "Educational indicator only, not a profit guarantee. Check live price before any decision.",
-        "SL and targets are indicative ATR-based levels; recalculate if entry price differs.",
-    ])
-    send_telegram_notification("\n".join(message_lines))
+        ]
+    else:
+        lines.append("No entry setup: ensemble votes did not fully agree.")
+    lines += [
+        "MODE: SIGNAL ONLY — NO ORDERS PLACED",
+        "Levels are estimates from the completed candle, not exchange orders.",
+        "Check live price, spread, fees and funding before any decision.",
+    ]
+    message = "\n".join(lines)
+    print(message)
+    send_telegram(message, signal)
+    log.info("Signal sent successfully")
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as exc:
-        log.exception("Signal run failed: %s", exc)
-        raise
+    main()
