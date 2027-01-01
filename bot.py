@@ -28,10 +28,9 @@ def send_telegram(message, signal):
 
 
 def main():
-    # Both timeframes use only fully closed Binance Spot candles.
-    candles_15m = get_market_data("BTCUSDT", 900, 300, "15m")
-    candles_1h = get_market_data("BTCUSDT", 3600, 300, "1h")
-    result = analyse(candles_15m, candles_1h)
+    # Binance Spot BTCUSDT, one-hour candles only; forming candle is excluded.
+    candles = get_market_data("BTCUSDT", 3600, 300, "1h")
+    result = analyse(candles)
     signal = {"LONG": "BUY", "SHORT": "SELL", "WAIT": "WAIT"}[result["signal"]]
     price, atr = result["price"], result["atr"]
     if signal == "BUY":
@@ -42,18 +41,17 @@ def main():
     candle_time = datetime.fromtimestamp(result["candle_time"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     votes = result["votes"]
     lines = [
-        "🤖 ER INDIAN — TRIPLE CHECK SPOT SIGNAL",
+        "🤖 ER INDIAN — BTC SPOT SIGNAL",
         f"📢 SIGNAL: {signal}",
         "Market: Binance Spot | BTCUSDT",
-        "Entry timeframe: 15m | Trend confirmation: 1h",
+        "Timeframe: 1H (completed candles only)",
         f"Reference close: {price:,.2f} USDT",
         f"RSI(14): {result['rsi']:.2f}",
-        f"EMA 20 / 50 / 200 (15m): {result['ema20']:,.2f} / {result['ema50']:,.2f} / {result['ema200']:,.2f}",
-        f"1H trend: {result['htf_trend']}",
+        f"EMA 20 / 50 / 200 (1H): {result['ema20']:,.2f} / {result['ema50']:,.2f} / {result['ema200']:,.2f}",
         f"MACD histogram: {result['macd_hist']:.4f}",
         f"ATR(14): {atr:,.2f} | Volume vs 20-candle avg: {result['volume_ratio']:.2f}x",
         f"Votes (Technical / Quant / Hybrid): {votes[0]:+d} / {votes[1]:+d} / {votes[2]:+d}",
-        f"Last 15m candle: {result['candle']} | Closed: {candle_time}",
+        f"Last 1H candle: {result['candle']} | Closed: {candle_time}",
         f"Filter: {result['reason']}",
     ]
     if stop is not None:
@@ -66,10 +64,10 @@ def main():
     elif signal == "SELL":
         lines.append("Spot action: exit/reduce existing BTC holding or avoid a fresh BUY. No short position.")
     else:
-        lines.append("NO ENTRY — wait for full trend, momentum, breakout and volume confirmation.")
+        lines.append("NO ENTRY — wait for full 1H trend, momentum, breakout and volume confirmation.")
     lines += [
         "MODE: SIGNAL ONLY — NO ORDERS PLACED",
-        "Levels are estimates from the completed candle, not exchange orders.",
+        "Levels are estimates from the completed candle, not actual exchange orders.",
     ]
     message = "\n".join(lines)
     print(message)
