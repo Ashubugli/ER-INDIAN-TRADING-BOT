@@ -28,10 +28,11 @@ def send_telegram(message, signal):
 
 
 def main():
-    candles = get_market_data("BTCUSDT", 900, 300)
-    result = analyse(candles)
+    # Both timeframes use only fully closed Binance Futures candles.
+    candles_15m = get_market_data("BTCUSDT", 900, 300, "15m")
+    candles_1h = get_market_data("BTCUSDT", 3600, 300, "1h")
+    result = analyse(candles_15m, candles_1h)
     signal, price, atr = result["signal"], result["price"], result["atr"]
-    # Reference levels only; actual fill, fees, funding and slippage differ.
     if signal == "LONG":
         stop, target1, target2 = price - 1.5 * atr, price + 1.5 * atr, price + 3.0 * atr
     elif signal == "SHORT":
@@ -42,17 +43,19 @@ def main():
     candle_time = datetime.fromtimestamp(result["candle_time"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     votes = result["votes"]
     lines = [
-        "🤖 ER INDIAN — TRIPLE CHECK FUTURES SIGNAL",
+        "🤖 ER INDIAN — MULTI-TIMEFRAME FUTURES SIGNAL",
         f"🔴 SIGNAL: {signal}",
         "Market: Binance USDⓈ-M Futures | BTCUSDT",
-        "Timeframe: 15 minutes | Completed candle only",
+        "Entry timeframe: 15m | Trend confirmation: 1h",
         f"Reference close: {price:,.2f} USDT",
         f"RSI(14): {result['rsi']:.2f}",
-        f"EMA 20 / 50 / 200: {result['ema20']:,.2f} / {result['ema50']:,.2f} / {result['ema200']:,.2f}",
+        f"EMA 20 / 50 / 200 (15m): {result['ema20']:,.2f} / {result['ema50']:,.2f} / {result['ema200']:,.2f}",
+        f"1H trend: {result['htf_trend']}",
         f"MACD histogram: {result['macd_hist']:.4f}",
         f"ATR(14): {atr:,.2f} | Volume vs 20-candle avg: {result['volume_ratio']:.2f}x",
         f"Votes (Technical / Quant / Hybrid): {votes[0]:+d} / {votes[1]:+d} / {votes[2]:+d}",
-        f"Last candle: {result['candle']} | Candle close: {candle_time}",
+        f"Last 15m candle: {result['candle']} | Closed: {candle_time}",
+        f"Filter: {result['reason']}",
     ]
     if stop is not None:
         lines += [
@@ -62,11 +65,10 @@ def main():
             f"Target 2 (2R): {target2:,.2f} USDT",
         ]
     else:
-        lines.append("No entry setup: ensemble votes did not fully agree.")
+        lines.append("NO ENTRY — wait for full trend, momentum, breakout and volume confirmation.")
     lines += [
         "MODE: SIGNAL ONLY — NO ORDERS PLACED",
         "Levels are estimates from the completed candle, not exchange orders.",
-        "Check live price, spread, fees and funding before any decision.",
     ]
     message = "\n".join(lines)
     print(message)
