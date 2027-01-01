@@ -1,22 +1,22 @@
-name: ER Indian BTC Spot Signal Bot
+name: ER Indian BTC Spot 1H Signal Bot
 
 on:
   workflow_dispatch:
   schedule:
-    # GitHub Actions cron is UTC; runs at minute 0, 15, 30 and 45.
-    - cron: "*/15 * * * *"
+    # Run once per hour; GitHub Actions may start a scheduled run a little late.
+    - cron: "0 * * * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: er-indian-btc-spot-signal
+  group: er-indian-btc-spot-1h-signal
   cancel-in-progress: false
 
 jobs:
   trading-bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,7 +29,7 @@ jobs:
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
       - name: Validate Python syntax
         run: python -m compileall -q bot.py market_data.py strategy.py signal_card.py
-      - name: Generate BTCUSDT Spot signal and notify Telegram
+      - name: Generate BTCUSDT Binance Spot 1H signal and notify Telegram
         env:
           BOT_SYMBOL: BTCUSDT
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
