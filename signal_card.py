@@ -15,14 +15,14 @@ def _font(size):
 
 def create_signal_card(signal):
     label = str(signal).upper()
-    if label not in {"LONG", "SHORT", "WAIT"}:
+    if label not in {"BUY", "SELL", "WAIT"}:
         label = "WAIT"
     image = Image.new("RGB", (1200, 680), "#10131b")
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((34, 34, 1166, 646), radius=42, outline="#e53935", width=5)
     draw.rounded_rectangle((78, 78, 1122, 602), radius=34, fill="#191e2a")
     draw.text((120, 125), "ER INDIAN", fill="#ffffff", font=_font(48))
-    draw.text((120, 205), "BINANCE FUTURES | BTCUSDT | 15M", fill="#aeb7c8", font=_font(27))
+    draw.text((120, 205), "BINANCE SPOT | BTCUSDT | 15M", fill="#aeb7c8", font=_font(27))
     draw.rounded_rectangle((120, 285, 1080, 505), radius=30, fill="#2a1720", outline="#ff3030", width=5)
     font = _font(112)
     bbox = draw.textbbox((0, 0), label, font=font)
