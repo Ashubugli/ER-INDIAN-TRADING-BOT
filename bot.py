@@ -36,15 +36,13 @@ def main():
     price, atr = result["price"], result["atr"]
     if signal == "BUY":
         stop, target1, target2 = price - 1.5 * atr, price + 1.5 * atr, price + 3.0 * atr
-    elif signal == "SELL":
-        stop, target1, target2 = price + 1.5 * atr, price - 1.5 * atr, price - 3.0 * atr
     else:
         stop = target1 = target2 = None
 
     candle_time = datetime.fromtimestamp(result["candle_time"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     votes = result["votes"]
     lines = [
-        "🤖 ER INDIAN — MULTI-TIMEFRAME FUTURES SIGNAL",
+        "🤖 ER INDIAN — TRIPLE CHECK SPOT SIGNAL",
         f"📢 SIGNAL: {signal}",
         "Market: Binance Spot | BTCUSDT",
         "Entry timeframe: 15m | Trend confirmation: 1h",
