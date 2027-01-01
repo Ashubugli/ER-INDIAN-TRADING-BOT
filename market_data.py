@@ -1,29 +1,48 @@
-"""Binance USD-M Spot completed-candle data and indicators."""
+"""Binance Spot BTCUSDT completed-candle data and indicators."""
 import time
 import requests
 
-BINANCE_SPOT_KLINES = "https://data-api.binance.vision/api/v3/klines"
-INTERVALS = {"15m": 900, "1h": 3600}
+# Binance public Spot endpoints. Try independent hosts because some runner IPs
+# receive HTTP 451 from one Binance hostname while another remains reachable.
+BINANCE_SPOT_KLINES = (
+    "https://data-api.binance.vision/api/v3/klines",
+    "https://api1.binance.com/api/v3/klines",
+    "https://api2.binance.com/api/v3/klines",
+    "https://api3.binance.com/api/v3/klines",
+)
+INTERVALS = {"1h": 3600}
 
 
-def get_market_data(symbol="BTCUSDT", granularity=900, limit=300, interval="15m"):
+def get_market_data(symbol="BTCUSDT", granularity=3600, limit=300, interval="1h"):
     symbol = symbol.upper()
     if symbol != "BTCUSDT" or interval not in INTERVALS or granularity != INTERVALS[interval]:
-        raise ValueError("Only BTCUSDT Binance USD-M Spot 15m/1h data is configured")
-    response = requests.get(
-        BINANCE_SPOT_KLINES,
-        params={"symbol": symbol, "interval": interval, "limit": min(max(limit, 220), 500)},
-        headers={"Accept": "application/json", "User-Agent": "ER-Indian-Spot-Signal/3.0"},
-        timeout=25,
-    )
-    response.raise_for_status()
-    rows = response.json()
-    if not isinstance(rows, list):
-        raise ValueError(f"Unexpected Binance Spot response: {rows}")
+        raise ValueError("Only BTCUSDT Binance Spot 1h data is configured")
+    params = {"symbol": symbol, "interval": interval, "limit": min(max(limit, 220), 500)}
+    headers = {"Accept": "application/json", "User-Agent": "ER-Indian-Spot-Signal/4.0"}
+    failures = []
+    rows = None
+    for endpoint in BINANCE_SPOT_KLINES:
+        try:
+            response = requests.get(endpoint, params=params, headers=headers, timeout=18)
+            response.raise_for_status()
+            candidate = response.json()
+            if not isinstance(candidate, list):
+                raise ValueError(f"Unexpected Binance response: {candidate}")
+            rows = candidate
+            break
+        except (requests.RequestException, ValueError) as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            failures.append(f"{endpoint} [{status or type(exc).__name__}]: {exc}")
+    if rows is None:
+        raise RuntimeError("All Binance Spot data endpoints failed. " + " | ".join(failures))
+
     now_ms = int(time.time() * 1000)
     parsed = []
     for row in rows:
-        if not isinstance(row, list) or len(row) < 9 or int(row[6]) >= now_ms:
+        if not isinstance(row, list) or len(row) < 9:
+            raise ValueError("Malformed Binance Spot kline row")
+        # Exclude the currently-forming candle; only closed candles can signal.
+        if int(row[6]) >= now_ms:
             continue
         candle = {"time": int(row[0]) // 1000, "open": float(row[1]),
                   "high": float(row[2]), "low": float(row[3]),
@@ -36,10 +55,9 @@ def get_market_data(symbol="BTCUSDT", granularity=900, limit=300, interval="15m"
             raise ValueError("Invalid candle low")
         parsed.append(candle)
     parsed.sort(key=lambda x: x["time"])
-    step = INTERVALS[interval]
-    minimum = 210 if interval == "15m" else 205
+    minimum, step = 205, INTERVALS[interval]
     if len(parsed) < minimum:
-        raise ValueError(f"Insufficient completed {interval} spot candles: {len(parsed)}")
+        raise ValueError(f"Insufficient completed {interval} Spot candles: {len(parsed)}")
     if any(b["time"] - a["time"] != step for a, b in zip(parsed[-minimum:], parsed[-minimum+1:])):
         raise ValueError(f"Missing or duplicated {interval} candles; refusing stale signal")
     return parsed
