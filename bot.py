@@ -8,7 +8,7 @@ from strategy import analyse
 from signal_card import create_signal_card
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-log = logging.getLogger("er-indian-futures")
+log = logging.getLogger("er-indian-spot")
 
 
 def send_telegram(message, signal):
@@ -18,7 +18,7 @@ def send_telegram(message, signal):
     response = requests.post(
         f"https://api.telegram.org/bot{token}/sendPhoto",
         data={"chat_id": chat_id, "caption": message},
-        files={"photo": ("er-futures-signal.png", create_signal_card(signal), "image/png")},
+        files={"photo": ("er-spot-signal.png", create_signal_card(signal), "image/png")},
         timeout=30,
     )
     response.raise_for_status()
@@ -28,14 +28,15 @@ def send_telegram(message, signal):
 
 
 def main():
-    # Both timeframes use only fully closed Binance Futures candles.
+    # Both timeframes use only fully closed Binance Spot candles.
     candles_15m = get_market_data("BTCUSDT", 900, 300, "15m")
     candles_1h = get_market_data("BTCUSDT", 3600, 300, "1h")
     result = analyse(candles_15m, candles_1h)
-    signal, price, atr = result["signal"], result["price"], result["atr"]
-    if signal == "LONG":
+    signal = {"LONG": "BUY", "SHORT": "SELL", "WAIT": "WAIT"}[result["signal"]]
+    price, atr = result["price"], result["atr"]
+    if signal == "BUY":
         stop, target1, target2 = price - 1.5 * atr, price + 1.5 * atr, price + 3.0 * atr
-    elif signal == "SHORT":
+    elif signal == "SELL":
         stop, target1, target2 = price + 1.5 * atr, price - 1.5 * atr, price - 3.0 * atr
     else:
         stop = target1 = target2 = None
@@ -44,8 +45,8 @@ def main():
     votes = result["votes"]
     lines = [
         "🤖 ER INDIAN — MULTI-TIMEFRAME FUTURES SIGNAL",
-        f"🔴 SIGNAL: {signal}",
-        "Market: Binance USDⓈ-M Futures | BTCUSDT",
+        f"📢 SIGNAL: {signal}",
+        "Market: Binance Spot | BTCUSDT",
         "Entry timeframe: 15m | Trend confirmation: 1h",
         f"Reference close: {price:,.2f} USDT",
         f"RSI(14): {result['rsi']:.2f}",
@@ -64,6 +65,8 @@ def main():
             f"Target 1 (1R): {target1:,.2f} USDT",
             f"Target 2 (2R): {target2:,.2f} USDT",
         ]
+    elif signal == "SELL":
+        lines.append("Spot action: exit/reduce existing BTC holding or avoid a fresh BUY. No short position.")
     else:
         lines.append("NO ENTRY — wait for full trend, momentum, breakout and volume confirmation.")
     lines += [
