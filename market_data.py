@@ -1,19 +1,19 @@
-"""Binance USD-M Futures public candle data and indicators for ER INDIAN."""
+"""Binance USD-M Futures completed-candle data and indicators."""
 import time
 import requests
 
 BINANCE_FUTURES_KLINES = "https://fapi.binance.com/fapi/v1/klines"
-INTERVAL_SECONDS = {"15m": 900}
+INTERVALS = {"15m": 900, "1h": 3600}
 
 
-def get_market_data(symbol="BTCUSDT", granularity=900, limit=300):
+def get_market_data(symbol="BTCUSDT", granularity=900, limit=300, interval="15m"):
     symbol = symbol.upper()
-    if symbol != "BTCUSDT" or granularity != 900:
-        raise ValueError("Only BTCUSDT Binance USD-M Futures 15m is configured")
+    if symbol != "BTCUSDT" or interval not in INTERVALS or granularity != INTERVALS[interval]:
+        raise ValueError("Only BTCUSDT Binance USD-M Futures 15m/1h data is configured")
     response = requests.get(
         BINANCE_FUTURES_KLINES,
-        params={"symbol": symbol, "interval": "15m", "limit": min(max(limit, 220), 500)},
-        headers={"Accept": "application/json", "User-Agent": "ER-Indian-Futures-Signal/2.0"},
+        params={"symbol": symbol, "interval": interval, "limit": min(max(limit, 220), 500)},
+        headers={"Accept": "application/json", "User-Agent": "ER-Indian-Futures-Signal/3.0"},
         timeout=25,
     )
     response.raise_for_status()
@@ -25,12 +25,9 @@ def get_market_data(symbol="BTCUSDT", granularity=900, limit=300):
     for row in rows:
         if not isinstance(row, list) or len(row) < 9 or int(row[6]) >= now_ms:
             continue
-        candle = {
-            "time": int(row[0]) // 1000,
-            "open": float(row[1]), "high": float(row[2]),
-            "low": float(row[3]), "close": float(row[4]),
-            "volume": float(row[5]),
-        }
+        candle = {"time": int(row[0]) // 1000, "open": float(row[1]),
+                  "high": float(row[2]), "low": float(row[3]),
+                  "close": float(row[4]), "volume": float(row[5])}
         if min(candle["open"], candle["high"], candle["low"], candle["close"]) <= 0:
             raise ValueError("Binance returned invalid non-positive OHLC values")
         if candle["high"] < max(candle["open"], candle["close"], candle["low"]):
@@ -39,10 +36,12 @@ def get_market_data(symbol="BTCUSDT", granularity=900, limit=300):
             raise ValueError("Invalid candle low")
         parsed.append(candle)
     parsed.sort(key=lambda x: x["time"])
-    if len(parsed) < 210:
-        raise ValueError(f"Insufficient completed futures candles: {len(parsed)}")
-    if any(b["time"] - a["time"] != 900 for a, b in zip(parsed[-210:], parsed[-209:])):
-        raise ValueError("Missing or duplicated 15m candles; refusing stale signal")
+    step = INTERVALS[interval]
+    minimum = 210 if interval == "15m" else 205
+    if len(parsed) < minimum:
+        raise ValueError(f"Insufficient completed {interval} futures candles: {len(parsed)}")
+    if any(b["time"] - a["time"] != step for a, b in zip(parsed[-minimum:], parsed[-minimum+1:])):
+        raise ValueError(f"Missing or duplicated {interval} candles; refusing stale signal")
     return parsed
 
 
@@ -71,19 +70,14 @@ def calculate_rsi(values, period=14):
 
 
 def calculate_atr(candles, period=14):
-    ranges = []
-    for prev, cur in zip(candles[:-1], candles[1:]):
-        ranges.append(max(cur["high"] - cur["low"],
-                          abs(cur["high"] - prev["close"]),
-                          abs(cur["low"] - prev["close"])))
+    ranges = [max(cur["high"] - cur["low"], abs(cur["high"] - prev["close"]),
+                  abs(cur["low"] - prev["close"])) for prev, cur in zip(candles[:-1], candles[1:])]
     if len(ranges) < period:
         raise ValueError("Not enough candles for ATR")
     return sum(ranges[-period:]) / period
 
 
 def calculate_macd_histogram(closes):
-    fast = calculate_ema(closes, 12)
-    slow = calculate_ema(closes, 26)
     macd_series = []
     for end in range(35, len(closes) + 1):
         sample = closes[:end]
