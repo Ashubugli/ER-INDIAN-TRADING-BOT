@@ -1,25 +1,25 @@
-"""Binance USD-M Futures completed-candle data and indicators."""
+"""Binance USD-M Spot completed-candle data and indicators."""
 import time
 import requests
 
-BINANCE_FUTURES_KLINES = "https://fapi.binance.com/fapi/v1/klines"
+BINANCE_SPOT_KLINES = "https://api.binance.com/api/v3/klines"
 INTERVALS = {"15m": 900, "1h": 3600}
 
 
 def get_market_data(symbol="BTCUSDT", granularity=900, limit=300, interval="15m"):
     symbol = symbol.upper()
     if symbol != "BTCUSDT" or interval not in INTERVALS or granularity != INTERVALS[interval]:
-        raise ValueError("Only BTCUSDT Binance USD-M Futures 15m/1h data is configured")
+        raise ValueError("Only BTCUSDT Binance USD-M Spot 15m/1h data is configured")
     response = requests.get(
-        BINANCE_FUTURES_KLINES,
+        BINANCE_SPOT_KLINES,
         params={"symbol": symbol, "interval": interval, "limit": min(max(limit, 220), 500)},
-        headers={"Accept": "application/json", "User-Agent": "ER-Indian-Futures-Signal/3.0"},
+        headers={"Accept": "application/json", "User-Agent": "ER-Indian-Spot-Signal/3.0"},
         timeout=25,
     )
     response.raise_for_status()
     rows = response.json()
     if not isinstance(rows, list):
-        raise ValueError(f"Unexpected Binance Futures response: {rows}")
+        raise ValueError(f"Unexpected Binance Spot response: {rows}")
     now_ms = int(time.time() * 1000)
     parsed = []
     for row in rows:
@@ -39,7 +39,7 @@ def get_market_data(symbol="BTCUSDT", granularity=900, limit=300, interval="15m"
     step = INTERVALS[interval]
     minimum = 210 if interval == "15m" else 205
     if len(parsed) < minimum:
-        raise ValueError(f"Insufficient completed {interval} futures candles: {len(parsed)}")
+        raise ValueError(f"Insufficient completed {interval} spot candles: {len(parsed)}")
     if any(b["time"] - a["time"] != step for a, b in zip(parsed[-minimum:], parsed[-minimum+1:])):
         raise ValueError(f"Missing or duplicated {interval} candles; refusing stale signal")
     return parsed
